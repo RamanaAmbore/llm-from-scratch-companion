@@ -21,13 +21,14 @@
 <nav class="menubar" aria-label="Sections">
   <button class="menu" data-page="read" title="Read: your copy of the book (the Ask panel stays beside it)">Read</button>
   <button class="menu" data-page="code" title="Code: run and check the author's code, chapter by chapter (the Ask panel stays beside it)">Code</button>
+  <button id="collapse-left" class="pane-toggle" title="Collapse this side (Ask takes the whole window)" aria-label="Collapse Read or Code">&laquo;</button>
   <span class="grow"></span>
+  <button id="collapse-ask" class="pane-toggle" title="Collapse Ask (the book or code takes the whole window)" aria-label="Collapse Ask">&raquo;</button>
   <a class="menu" href="/setup" title="Change setup">Setup</a>
 </nav>
 
 <main>
   <section id="learn-panel" aria-label="Run the code">
-    <div class="pane-head sticky"><strong>Code</strong><span class="muted">the author's code, chapter by chapter</span><span class="grow"></span><button id="collapse-learn" class="pane-toggle" title="Collapse Code (Ask takes the whole window)" aria-label="Collapse Code">&laquo;</button></div>
     <p class="pane-intro">Work through the book chapter by chapter: open the author's notebooks (in your own copy), run checks, and see what passes.</p>
     <div id="health-box">
       <div class="row"><h2>Is my setup OK?</h2><button id="health-refresh">Re-check</button></div>
@@ -44,8 +45,6 @@
   </section>
   <button id="rail-left" class="rail" title="Show this panel">&raquo; Read</button>
   <section id="read-panel" aria-label="Read the book">
-    <div class="pane-head"><strong>Read</strong><span class="muted">your copy of the book</span><span class="grow"></span>
-      <button id="collapse-book" class="pane-toggle" title="Collapse the book (Ask takes the whole window)" aria-label="Collapse the book">&laquo;</button></div>
     <div class="toolbar">
       <button id="toc-btn" title="Contents">Contents</button>
       <button id="prev" title="Previous page">&larr;</button>
@@ -81,8 +80,6 @@
   </section>
   <div id="splitter" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Resize the panels" title="Drag to resize. Double-click to reset. Arrow keys also work."></div>
   <section id="ask-panel" aria-label="Ask questions">
-    <div class="pane-head"><strong>Ask</strong><span class="muted">Claude answers about the code and the book</span><span class="grow"></span>
-      <button id="collapse-ask" class="pane-toggle" title="Collapse Ask (the book takes the whole window)" aria-label="Collapse Ask">&raquo;</button></div>
     <div id="ask-need" class="ask-need" hidden></div>
     <div id="ask-log" aria-live="polite">
       <div class="ask-empty" id="ask-empty">

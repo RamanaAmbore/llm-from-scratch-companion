@@ -200,7 +200,7 @@ body.no-book #read-panel .toolbar, body.no-book #read-panel #toc, body.no-book #
 .ask-need { padding: 24px 28px; overflow: auto; flex: 1; }
 .ask-need h2 { margin-top: 0; }
 body.no-ask main { grid-template-columns: minmax(0, 1fr); }
-body.no-ask #ask-panel, body.no-ask #splitter, body.no-ask #rail-ask, body.no-ask #collapse-book, body.no-ask #collapse-learn { display: none !important; }
+body.no-ask #ask-panel, body.no-ask #splitter, body.no-ask #rail-ask, body.no-ask #collapse-left, body.no-ask #collapse-ask { display: none !important; }
 .btnlink { font: inherit; padding: 5px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: inherit; text-decoration: none; }
 .btnlink:hover { border-color: var(--accent); }
 .nbs a.gh { margin-left: 4px; }
@@ -392,3 +392,13 @@ body.collapse-left main { grid-template-columns: 40px minmax(0, 1fr); } body.col
 .setup-main { max-width: 1040px; padding: 22px 28px 56px; }
 .setup-page .wide { max-width: none; }
 .setup-main > h2, .setup-main > section > h2 { font-size: 20px; }
+
+/* the line under the menu bar (and the panel top edge right below it) is almost invisible */
+.menubar { border-bottom: 1px solid rgba(11,116,128,.07); box-shadow: none; }
+#read-panel .pane-head, #learn-panel .pane-head, #ask-panel .pane-head { box-shadow: none; border-top: 0; }
+
+/* collapse buttons live in the menu bar; the per-panel heading rows are gone */
+.menubar .pane-toggle { align-self: center; margin: 0 4px; padding: 2px 9px; font-size: 15px; background: transparent; border-color: transparent; box-shadow: none; color: var(--muted); }
+.menubar .pane-toggle:hover:not(:disabled) { background: var(--accent-soft); border-color: var(--line-strong); color: var(--accent); }
+body.collapse-left #collapse-left, body.collapse-ask #collapse-ask { display: none; }
+#learn-panel { padding-top: 14px; }

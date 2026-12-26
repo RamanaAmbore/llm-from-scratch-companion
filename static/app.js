@@ -47,8 +47,7 @@ const goPage = (p) => { layout.page = p; applyLayout(); };
 const showBook = () => { layout.page = "read"; layout.collapseLeft = false; applyLayout(); };
 document.querySelectorAll("[data-page]").forEach((m) => m.addEventListener("click", () => goPage(m.dataset.page)));
 const collapseLeft = () => { layout.collapseLeft = true; layout.collapseAsk = false; applyLayout(); };
-$("#collapse-book").onclick = collapseLeft;
-$("#collapse-learn").onclick = collapseLeft;
+$("#collapse-left").onclick = collapseLeft;
 $("#collapse-ask").onclick = () => { layout.collapseAsk = true; layout.collapseLeft = false; applyLayout(); };
 // Divider between the left page (Read or Code) and Ask: drag, arrow keys, double-click to reset.
 const splitter = $("#splitter"), mainEl = document.querySelector("main");
