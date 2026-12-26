@@ -406,3 +406,8 @@ body.collapse-left #collapse-left, body.collapse-ask #collapse-ask { display: no
 /* raised edge under the menu bar, same bevel as the divider between the panels */
 .menubar { position: relative; z-index: 3; border-bottom: 1px solid #b4c8cc; box-shadow: 0 1px 0 #fff, 0 3px 7px -1px rgba(16,42,48,.22); }
 #splitter { background: linear-gradient(90deg, #dfe9eb 0%, #b4c8cc 45%, #b4c8cc 55%, #dfe9eb 100%); }
+
+/* one border line under the menu bar with a slight shadow (no second highlight line) */
+.menubar { border-bottom: 1px solid #b9cdd1; box-shadow: 0 2px 5px -1px rgba(16,42,48,.20); }
+/* « and » never move: when their side is collapsed they stay in place, just not shown */
+body.collapse-left #collapse-left, body.collapse-ask #collapse-ask { display: inline-block; visibility: hidden; }
