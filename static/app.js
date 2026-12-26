@@ -24,7 +24,7 @@ const api = async (path, opts) => {
 
 /* ------------------------------------------------------------ tabs */
 const savedLayout = JSON.parse(localStorage.getItem("layout") || "{}");
-const layout = { page: savedLayout.page === "code" || savedLayout.page === "learn" ? "code" : "read", collapseLeft: !!savedLayout.collapseLeft, collapseAsk: !!savedLayout.collapseAsk };
+const layout = { page: savedLayout.page === "code" || savedLayout.page === "learn" ? "code" : "read", collapseLeft: !!savedLayout.collapseLeft, collapseAsk: !!savedLayout.collapseAsk, split: Math.min(0.8, Math.max(0.2, Number(savedLayout.split) || 0.5)) };
 function applyLayout() {
   if (layout.collapseLeft && layout.collapseAsk) layout.collapseAsk = false;  // one panel always stays open
   const b = document.body;
@@ -32,6 +32,7 @@ function applyLayout() {
   b.classList.toggle("page-read", layout.page === "read");
   b.classList.toggle("collapse-left", layout.collapseLeft);
   b.classList.toggle("collapse-ask", layout.collapseAsk);
+  document.querySelector("main").style.setProperty("--split", layout.split);
   document.querySelectorAll("[data-page]").forEach((m) => m.setAttribute("aria-selected", m.dataset.page === layout.page));
   $("#rail-left").innerHTML = layout.page === "read" ? "&raquo; Read" : "&raquo; Code";
   localStorage.setItem("layout", JSON.stringify(layout));
@@ -47,6 +48,29 @@ const collapseLeft = () => { layout.collapseLeft = true; layout.collapseAsk = fa
 $("#collapse-book").onclick = collapseLeft;
 $("#collapse-learn").onclick = collapseLeft;
 $("#collapse-ask").onclick = () => { layout.collapseAsk = true; layout.collapseLeft = false; applyLayout(); };
+// Divider between the left page (Read or Code) and Ask: drag, arrow keys, double-click to reset.
+const splitter = $("#splitter"), mainEl = document.querySelector("main");
+const setSplit = (r, save = true) => {
+  layout.split = Math.min(0.8, Math.max(0.2, r));
+  mainEl.style.setProperty("--split", layout.split);
+  splitter.setAttribute("aria-valuenow", Math.round(layout.split * 100));
+  if (save) localStorage.setItem("layout", JSON.stringify(layout));
+};
+splitter.addEventListener("pointerdown", (e) => {
+  splitter.setPointerCapture(e.pointerId); document.body.classList.add("resizing"); e.preventDefault();
+});
+splitter.addEventListener("pointermove", (e) => {
+  if (!splitter.hasPointerCapture(e.pointerId)) return;
+  const box = mainEl.getBoundingClientRect(); setSplit((e.clientX - box.left) / box.width, false);
+});
+const endDrag = (e) => { if (splitter.hasPointerCapture(e.pointerId)) splitter.releasePointerCapture(e.pointerId); document.body.classList.remove("resizing"); setSplit(layout.split); };
+splitter.addEventListener("pointerup", endDrag); splitter.addEventListener("pointercancel", endDrag);
+splitter.addEventListener("dblclick", () => setSplit(0.5));
+splitter.addEventListener("keydown", (e) => {
+  if (e.key === "ArrowLeft") { setSplit(layout.split - 0.03); e.preventDefault(); }
+  else if (e.key === "ArrowRight") { setSplit(layout.split + 0.03); e.preventDefault(); }
+  else if (e.key === "Home" || e.key === "Enter") { setSplit(0.5); e.preventDefault(); }
+});
 $("#rail-left").onclick = () => { layout.collapseLeft = false; applyLayout(); };
 $("#rail-ask").onclick = () => { layout.collapseAsk = false; applyLayout(); };
 

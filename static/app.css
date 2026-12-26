@@ -16,21 +16,23 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid 
 .muted { color: var(--muted); font-size: 13px; }
 code { background: #e6eeee; padding: 1px 5px; border-radius: 4px; }
 
-main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); position: relative; }
+main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, calc(var(--split, .5) * 100%)) 8px minmax(0, 1fr); position: relative; }
 #learn-panel, #read-panel, #ask-panel, .rail { display: none; }
+#splitter { background: var(--line); cursor: col-resize; touch-action: none; transition: background .15s; }
+#splitter:hover, #splitter:focus-visible, body.resizing #splitter { background: var(--accent); outline: none; }
+body.resizing { user-select: none; cursor: col-resize; }
+body.collapse-left #splitter, body.collapse-ask #splitter { display: none; }
 #learn-panel, #read-panel, #ask-panel { min-width: 0; min-height: 0; overflow: auto; }
 
 /* Read and Code are pages; Ask sits beside both. Collapsing one side gives the other the whole window. */
 body.page-code #learn-panel { display: block; }
 body.page-read #read-panel { display: flex; }
-body.page-code #learn-panel, body.page-read #read-panel { border-right: 1px solid var(--line); }
 #ask-panel { display: flex; }
 body.collapse-left main { grid-template-columns: 40px minmax(0, 1fr); }
 body.collapse-left #learn-panel, body.collapse-left #read-panel { display: none; }
 body.collapse-left #rail-left { display: flex; }
 body.collapse-ask main { grid-template-columns: minmax(0, 1fr) 40px; }
 body.collapse-ask #ask-panel { display: none; } body.collapse-ask #rail-ask { display: flex; }
-body.collapse-ask #learn-panel, body.collapse-ask #read-panel { border-right: 0; }
 
 .rail { align-items: center; justify-content: center; border: 0; border-radius: 0; background: var(--panel); color: var(--accent);
   writing-mode: vertical-rl; font-weight: 700; letter-spacing: .04em; cursor: pointer; }

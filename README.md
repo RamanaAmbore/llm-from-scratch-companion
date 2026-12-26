@@ -31,7 +31,7 @@ A local web app for working through **[Build a Large Language Model (From Scratc
 | **Book** | A PDF reader for *your own copy* of the book: contents list, search, zoom, and your place remembered. You tell it once where your PDF is on your computer and it remembers the location. |
 | **Code** | One card per chapter (2 to 7): a plain-language health check of your setup, notebooks that open in JupyterLab from **your own editable copy**, **Run checks** with clear pass or fail results, a **Quick run** of the whole finetuning pipeline for chapters 6 and 7, "Try changing this" ideas, and run history. |
 | **Ask** | Ask about the code or the book and get formatted Markdown answers from Claude. It reads the author's code itself, searches an index of your book, and cites pages and files. |
-| **One window, two pages** | Two menu items, **Read** (the book) and **Code** (the author's code, chapter by chapter). The **Ask** panel sits on the right of *both* pages and is the same panel on each, so a conversation carries over when you switch. Any side can be collapsed to a thin bar with its **«** or **»** arrow, and the other side then takes the whole window, PDF included. Your layout is remembered. See [The two pages and the Ask panel](#the-two-pages-and-the-ask-panel). |
+| **One window, two pages** | Two menu items, **Read** (the book) and **Code** (the author's code, chapter by chapter). The **Ask** panel sits on the right of *both* pages and is the same panel on each, so a conversation carries over when you switch. Drag the divider to set the widths, or collapse either side to a thin bar with its **«** or **»** arrow so the other takes the whole window, PDF included. Your layout is remembered. See [The two pages and the Ask panel](#the-two-pages-and-the-ask-panel). |
 | **Always current** | The dashboard compares your copy of the author's code with GitHub and updates it with one click. |
 | **Self-healing start** | Running `./setup.sh` or `./start.sh` again repairs a broken Python environment, replaces an earlier dashboard that is still running, and restarts the dashboard if it crashes. |
 
@@ -96,6 +96,8 @@ You can open the form again any time (**Setup** in the menu bar) and change your
 | **Read** (menu) | A reader for *your own copy* of the PDF. | Read it, search it, jump to a chapter. **This is where you tell the dashboard where your PDF is** (see [Adding your book](#adding-your-book)). |
 | **Code** (menu) | The author's code, chapter by chapter (2 to 7). | Open notebooks from your own editable copy, press **Run checks** or **Quick run**, and see what passes. |
 | **Ask** (panel on the right of both pages) | A question box answered by Claude. | Ask about the code or the book and get formatted answers that cite files and pages. Needs Claude Code (see [The Ask panel](#the-ask-panel)). |
+
+**Resizing.** Read and Code take turns in the same left-hand slot, and Ask is the shared panel on the right. Drag the divider between them to change the widths (double-click it to reset to an even split; with the divider focused, the left and right arrow keys also work). The PDF refits as you drag, and the width is remembered.
 
 **Collapsing.** Each side has a **«** (left side) or **»** (Ask) arrow in its header. Collapse one and the other fills the window; click the thin bar to bring it back. One side always stays open. **Setup** (right of the menu) reopens the setup form. On a first visit with no PDF the dashboard opens on **Code**.
 
