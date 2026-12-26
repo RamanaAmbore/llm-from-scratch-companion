@@ -141,7 +141,7 @@ header.site-head { display: flex; align-items: center; justify-content: space-be
 .brand .byline b { color: #ffd166; font-weight: 650; } .brand .byline b.me { color: #fff; } .brand .byline i { font-style: normal; opacity: .8; }
 header.site-head .gear { color: #d3f1f0; } header.site-head .gear:hover { color: #fff; }
 header.site-head button:focus-visible, header.site-head a:focus-visible { outline-color: #ffd166; }
-@media (max-width: 900px) { .brand .title { font-size: 17px; } .brand .byline { display: none; } }
+@media (max-width: 900px) { .brand .title { font-size: 17px; } .brand .byline { font-size: 13.5px; } }
 
 /* ---- stage colour coding: 1 foundations (blue), 2 pretraining (teal), 3 finetuning (violet) ---- */
 .card { border-left: 5px solid var(--s1); }
@@ -167,7 +167,8 @@ header.site-head button:focus-visible, header.site-head a:focus-visible { outlin
 .menu[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
 a.menu { font-weight: 500; }
 /* the header keeps the title; the author names are small and sit under it */
-.brand .byline { font-size: 11.5px; letter-spacing: .01em; opacity: .92; }
+.brand .byline { font-size: 15px; letter-spacing: .01em; opacity: .95; display: flex; flex-direction: column; gap: 1px; }
+.brand .byline .row { display: block; }
 
 /* no PDF yet: no viewer controls or pages, only the card that asks for the book */
 body.no-book #read-panel .toolbar, body.no-book #read-panel #toc, body.no-book #read-panel #pages { display: none; }
@@ -239,3 +240,14 @@ footer a { color: inherit; }
 .claude-box .cmd, .ask-need .cmd { min-width: 0; } .claude-box .cmd code, .ask-need .cmd code { min-width: 0; }
 .setup-page .opt { min-width: 0; } .setup-page .opt > span { min-width: 0; overflow-wrap: anywhere; }
 .setup-main { width: 100%; box-sizing: border-box; }
+
+/* "Dashboard" in the setup header looks and behaves like a button */
+header.site-head a.gear { display: inline-block; padding: 7px 16px; border: 1px solid rgba(255,255,255,.65); border-radius: 8px; background: rgba(255,255,255,.14); color: #fff; font-weight: 600; text-decoration: none; transition: background .15s, border-color .15s; }
+header.site-head a.gear:hover { background: #fff; color: var(--nav1); border-color: #fff; }
+header.site-head a.gear[hidden] { display: none; }
+
+/* byline highlights: author of the book (gold), companion author (mint), companion repo (sky blue) */
+.brand .byline b.me, .brand .byline b.me button.as-text { color: #d2fff3; font-weight: 700; }
+.brand .byline a.gh-link { color: #bfe6ff; font-weight: 600; border-bottom: 1px dotted rgba(191,230,255,.75); }
+.brand .byline a.gh-link:hover { color: #fff; border-bottom-style: solid; }
+.brand .byline { text-shadow: 0 1px 2px rgba(0,0,0,.28); }
