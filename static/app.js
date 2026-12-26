@@ -14,22 +14,36 @@ const el = (tag, attrs = {}, ...kids) => {
   for (const kid of kids.flat()) e.append(kid instanceof Node ? kid : document.createTextNode(kid ?? ""));
   return e;
 };
+const OFFLINE = "Cannot reach the dashboard. It may have been stopped or restarted. Reload this page, or run ./start.sh again.";
 const api = async (path, opts) => {
-  const r = await fetch(path, opts);
+  let r;
+  try { r = await fetch(path, opts); } catch { throw new Error(OFFLINE); }
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
   return r.json();
 };
 
 /* ------------------------------------------------------------ tabs */
-const VIEWS = ["read", "learn", "ask", "split", "splitask"];
-function setView(v) {
-  if (!VIEWS.includes(v)) v = "learn";
-  document.body.className = "view-" + v;
-  document.querySelectorAll(".tab").forEach((b) => b.setAttribute("aria-pressed", b.dataset.view === v));
-  localStorage.setItem("view", v);
-  if (v !== "learn" && v !== "ask") renderPage(); // canvas size depends on the visible width
+const hadSavedLayout = localStorage.getItem("layout") !== null;
+const layout = { tab: "learn", hideRead: window.innerWidth < 900 || !hadSavedLayout, hideRight: false, ...JSON.parse(localStorage.getItem("layout") || "{}") };  // first visit and narrow windows start with one pane; the book appears once a PDF is found
+function applyLayout() {
+  if (layout.hideRead && layout.hideRight) layout.hideRight = false;  // one side always stays
+  if (!["learn", "ask"].includes(layout.tab)) layout.tab = "learn";
+  const b = document.body;
+  b.classList.toggle("tab-learn", layout.tab === "learn");
+  b.classList.toggle("tab-ask", layout.tab === "ask");
+  b.classList.toggle("hide-read", layout.hideRead);
+  b.classList.toggle("hide-right", layout.hideRight);
+  document.querySelectorAll(".wtab").forEach((w) => w.setAttribute("aria-selected", !layout.hideRight && w.dataset.tab === layout.tab));
+  $("#menu-book").setAttribute("aria-selected", !layout.hideRead);
+  localStorage.setItem("layout", JSON.stringify(layout));
+  if (!layout.hideRead && typeof renderPage === "function") renderPage();  // the canvas size depends on the visible width
 }
-document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => setView(b.dataset.view)));
+// Menu items: Learn and Ask pick what the right-hand panel shows (click the open one again to hide the panel); Book shows or hides the book.
+const setTab = (tab) => { if (tab === layout.tab && !layout.hideRight) layout.hideRight = true; else { layout.tab = tab; layout.hideRight = false; } applyLayout(); };
+const showBook = () => { layout.hideRead = false; applyLayout(); };
+document.querySelectorAll(".wtab").forEach((w) => w.addEventListener("click", () => setTab(w.dataset.tab)));
+$("#menu-book").onclick = () => { layout.hideRead = !layout.hideRead; applyLayout(); };
+$("#hide-read").onclick = () => { layout.hideRead = true; applyLayout(); };
 
 /* ------------------------------------------------------------ PDF reader */
 const DB = "book-store";
@@ -55,18 +69,47 @@ async function openDoc(data) {
   renderPage();
 }
 
+function setNoBook(none) {
+  document.body.classList.toggle("no-book", none);
+  // first visit with a PDF in place: open the book next to the code (with no PDF the book pane stays hidden)
+  if (!none && !hadSavedLayout && window.innerWidth >= 900 && layout.hideRead) { layout.hideRead = false; applyLayout(); }
+}
+
+function showBookLocation(status) {
+  const box = $("#book-loc");
+  box.hidden = !status || !status.found;
+  if (box.hidden) return;
+  box.replaceChildren(el("span", { title: status.path }, "Book: " + status.path + " "),
+    el("button", { onclick: () => showBookCard(status.path) }, "Change"));
+}
+
+function showBookCard(prefill = "", problem = "") {
+  $("#no-book").hidden = false;
+  $("#page-canvas").hidden = true;
+  $("#pdf-path").value = prefill;
+  $("#pdf-path-msg").textContent = problem;
+  $("#no-book-cancel").hidden = !doc;
+  if (doc) $("#no-book-cancel").onclick = () => { $("#no-book").hidden = true; $("#page-canvas").hidden = false; };
+}
+
 async function loadBook() {
+  let status = null;
   try {
-    const status = await api("/api/book/status");
+    status = await api("/api/book/status");
     if (status.found) {
       const buf = await (await fetch("/api/book")).arrayBuffer();
+      setNoBook(false);
+      showBookLocation(status);
       return openDoc(buf);
     }
   } catch { /* fall through to the stored copy */ }
-  const stored = await idbGet();
-  if (stored) return openDoc(stored.slice(0));
-  $("#no-book").hidden = false;
-  $("#page-canvas").hidden = true;
+  if (!status || !status.missing) {
+    const stored = await idbGet();
+    if (stored) { setNoBook(false); return openDoc(stored.slice(0)); }
+  }
+  setNoBook(true);
+  showBookCard(status && status.missing ? status.missing : "",
+    status && status.missing ? "The PDF is no longer at the location you gave. Give its new location." : "");
 }
 
 $("#pdf-file").addEventListener("change", async (e) => {
@@ -76,7 +119,27 @@ $("#pdf-file").addEventListener("change", async (e) => {
   await idbPut(buf.slice(0));
   try { await fetch("/api/book/upload", { method: "POST", headers: { "Content-Type": "application/pdf" }, body: buf }); pollIndex(); } catch { /* the viewer still works without the index */ }
   pageNum = 1;
+  $("#no-book").hidden = true; $("#page-canvas").hidden = false;
+  setNoBook(false); showBook();
   openDoc(buf);
+  api("/api/book/status").then(showBookLocation).catch(() => {});
+});
+
+$("#pdf-path-btn").addEventListener("click", async () => {
+  const msg = $("#pdf-path-msg");
+  msg.textContent = "Checking...";
+  try {
+    await api("/api/book/path", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: $("#pdf-path").value }) });
+    msg.textContent = "";
+    $("#no-book").hidden = true; $("#page-canvas").hidden = false;
+    setNoBook(false); showBook();
+    pageNum = 1;
+    const status = await api("/api/book/status");
+    const buf = await (await fetch("/api/book")).arrayBuffer();
+    showBookLocation(status);
+    openDoc(buf);
+    pollIndex();
+  } catch (e) { msg.textContent = e.message; }
 });
 
 async function renderPage() {
@@ -107,7 +170,7 @@ $("#zoom-in").onclick = () => { scale = Math.min(3, scale + 0.2); renderPage(); 
 $("#zoom-out").onclick = () => { scale = Math.max(0.5, scale - 0.2); renderPage(); };
 $("#toc-btn").onclick = () => { $("#toc").hidden = !$("#toc").hidden; };
 document.addEventListener("keydown", (e) => {
-  if (["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName) || /view-(learn|ask)$/.test(document.body.className)) return;
+  if (["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName) || e.target.closest("#work-panel") || document.body.classList.contains("hide-read")) return;
   if (e.key === "ArrowRight" || e.key === "PageDown") goto(pageNum + 1);
   if (e.key === "ArrowLeft" || e.key === "PageUp") goto(pageNum - 1);
 });
@@ -134,8 +197,7 @@ async function loadOutline() {
 
 // Jump to a chapter using the PDF's own contents list (so it works for any edition).
 export function readChapter(number, title) {
-  const cur = document.body.className;
-  setView(cur.includes("view-split") ? cur.replace("view-", "") : "read");
+  showBook();
   const sel = $("#ask-chapter"); if (sel) sel.value = "ch0" + number;
   const hit = outline.find((o) => o.page && o.depth <= 1 && new RegExp("^" + number + "\\s").test(o.title.trim()))
     || outline.find((o) => o.page && o.title.toLowerCase().includes(title.toLowerCase()));
@@ -171,8 +233,16 @@ async function loadHealth(refresh = false) {
 }
 $("#health-refresh").onclick = () => loadHealth(true);
 
-async function poll(id, resultEl, logEl, done) {
-  const j = await api("/api/jobs/" + id);
+async function poll(id, resultEl, logEl, done, misses = 0) {
+  let j;
+  try { j = await api("/api/jobs/" + id); }
+  catch (e) {
+    if (misses < 5 && e.message === OFFLINE) return setTimeout(() => poll(id, resultEl, logEl, done, misses + 1), 1500);  // brief restart
+    resultEl.className = "result failed";
+    resultEl.textContent = e.message === OFFLINE ? OFFLINE
+      : "The dashboard was restarted while this was running, so its result was lost. Run it again.";
+    return done();
+  }
   resultEl.className = "result " + j.status;
   resultEl.textContent = j.status === "running" ? "Running" + (j.current ? ": " + j.current : "") + "..." : j.summary;
   logEl.textContent = j.log;
@@ -378,7 +448,7 @@ document.querySelectorAll(".chip").forEach((c) => c.addEventListener("click", ()
 $("#ask-clear").onclick = () => { askSession = null; $("#ask-log").replaceChildren(); $("#ask-log").append(el("p", { class: "muted ask-empty" }, "New conversation. Ask anything.")); };
 
 /* ------------------------------------------------------------ start */
-setView(localStorage.getItem("view") || "learn");
+applyLayout();
 loadHealth().catch(() => {});
 loadSync();
 loadCodeOutline();

@@ -81,7 +81,25 @@ def _device():
         return "unknown"
 
 
+BOOK_LOCATION = RUNS / "book-location.json"   # where the learner said their PDF is (read in place, not copied)
+
+
+def _remembered_location():
+    """(path, exists) of the PDF location the learner gave earlier, or (None, False)."""
+    try:
+        p = Path(json.loads(BOOK_LOCATION.read_text())["path"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None, False
+    return p, p.is_file()
+
+
 def _find_book():
+    where, exists = _remembered_location()
+    if exists:
+        return where
+    chosen = BOOK_DIR / "book.pdf"  # what the dashboard saves after an upload
+    if chosen.is_file():
+        return chosen
     for p in sorted(BOOK_DIR.glob("*.pdf")):
         return p
     p = CODE / "Build-a-large-language-models.pdf"
@@ -981,21 +999,58 @@ def open_notebook(chapter_id: str, index: int):
 @app.get("/api/book/status")
 def book_status():
     b = _find_book()
-    return {"found": b is not None, "name": b.name if b else None}
+    where, exists = _remembered_location()
+    return {"found": b is not None, "name": b.name if b else None, "path": str(b) if b else None,
+            "missing": str(where) if where and not exists else None}
+
+
+MAX_BOOK_BYTES = 300 * 1024 * 1024
+
+
+def _save_book(data: bytes):
+    if not data.startswith(b"%PDF"):
+        raise HTTPException(400, "That file is not a PDF.")
+    if len(data) > MAX_BOOK_BYTES:
+        raise HTTPException(413, "PDF is larger than 300 MB.")
+    BOOK_DIR.mkdir(exist_ok=True)
+    (BOOK_DIR / "book.pdf").write_bytes(data)
+    BOOK_LOCATION.unlink(missing_ok=True)
+    INDEX["state"] = "none"  # indexed once, on the first question that uses the book
+    return {"ok": True, "bytes": len(data)}
 
 
 @app.post("/api/book/upload")
 async def book_upload(request: Request):
     """Save the learner's own PDF into book/ (git-ignored). Only real PDFs, size-capped."""
-    data = await request.body()
-    if not data.startswith(b"%PDF"):
-        raise HTTPException(400, "That file is not a PDF.")
-    if len(data) > 300 * 1024 * 1024:
+    return _save_book(await request.body())
+
+
+@app.post("/api/book/path")
+async def book_from_path(request: Request):
+    """Remember where the learner's PDF is on this computer (a file path or file:// link). It is read in place."""
+    body = await request.json()
+    raw = body.get("path") if isinstance(body, dict) else None
+    if not isinstance(raw, str) or not raw.strip() or len(raw) > 2000:
+        raise HTTPException(400, "Enter the path of the PDF on this computer, for example ~/Downloads/book.pdf")
+    raw = raw.strip().strip("\"'")
+    if re.match(r"https?://", raw, re.I):
+        raise HTTPException(400, "Web links are not supported. Download the PDF you own first, then give its path here.")
+    if raw.lower().startswith("file://"):
+        from urllib.parse import unquote, urlparse
+        raw = unquote(urlparse(raw).path)
+    src = Path(raw).expanduser()
+    if not src.is_file() or src.suffix.lower() != ".pdf":
+        raise HTTPException(404, "No PDF file found at that path.")
+    size = src.stat().st_size
+    if size > MAX_BOOK_BYTES:
         raise HTTPException(413, "PDF is larger than 300 MB.")
-    BOOK_DIR.mkdir(exist_ok=True)
-    (BOOK_DIR / "book.pdf").write_bytes(data)
+    with src.open("rb") as f:
+        if f.read(4) != b"%PDF":
+            raise HTTPException(400, "That file is not a PDF.")
+    RUNS.mkdir(exist_ok=True)
+    BOOK_LOCATION.write_text(json.dumps({"path": str(src.resolve())}))
     INDEX["state"] = "none"  # indexed once, on the first question that uses the book
-    return {"ok": True, "bytes": len(data)}
+    return {"ok": True, "path": str(src.resolve()), "bytes": size}
 
 
 @app.get("/api/book")

@@ -1,10 +1,12 @@
-LLM from scratch: learning dashboard (unofficial companion)
+LLM from scratch: learning companion (unofficial)
+Copyright 2026 Ramana R. Ambore
 
 This project is an independent companion to the book "Build a Large Language
 Model (From Scratch)" by Sebastian Raschka (Manning Publications, 2025).
 It is not affiliated with or endorsed by the author or the publisher.
 
 Credits
+- Companion (this repository): Ramana R. Ambore.
 - Book and code: Sebastian Raschka.
     Book:  https://www.manning.com/books/build-a-large-language-model-from-scratch
     Code:  https://github.com/rasbt/LLMs-from-scratch  (Apache License 2.0)

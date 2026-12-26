@@ -2,9 +2,9 @@
 
 A local web app for working through **[Build a Large Language Model (From Scratch)](https://www.manning.com/books/build-a-large-language-model-from-scratch)** by **Sebastian Raschka**. It handles the setup, the testing and the housekeeping, so you can spend your time on the ideas: read the book, run the author's notebooks, check your work, and ask questions, all in one window.
 
-> **Unofficial companion.** All credit for the book and the code goes to **Sebastian Raschka**. `./setup.sh` clones the author's code from [rasbt/LLMs-from-scratch](https://github.com/rasbt/LLMs-from-scratch) (Apache 2.0) and this project adds a setup form, tests and a learning dashboard on top. **It contains neither the book nor the author's code.** See [NOTICE](NOTICE).
+> **Unofficial companion, built by Ramana R. Ambore.** All credit for the book and the code goes to **Sebastian Raschka**. `./setup.sh` clones the author's code from [rasbt/LLMs-from-scratch](https://github.com/rasbt/LLMs-from-scratch) (Apache 2.0) and this project adds a setup form, tests and a learning dashboard on top. **It contains neither the book nor the author's code.** See [NOTICE](NOTICE).
 
-![Learn tab](docs/screenshots/learn.png)
+![Learn](docs/screenshots/learn.png)
 
 ## Contents
 
@@ -13,7 +13,7 @@ A local web app for working through **[Build a Large Language Model (From Scratc
 - [Quick start](#quick-start)
 - [What setup does](#what-setup-does)
 - [Using the dashboard](#using-the-dashboard)
-- [The Ask tab](#the-ask-tab)
+- [The Ask panel](#the-ask-panel)
 - [Keeping in sync with the author](#keeping-in-sync-with-the-author)
 - [If something goes wrong](#if-something-goes-wrong)
 - [Where things live](#where-things-live)
@@ -27,11 +27,11 @@ A local web app for working through **[Build a Large Language Model (From Scratc
 
 | | |
 |---|---|
-| **Setup form** | A first-run page asks four short questions and only then installs everything for chapters 2 to 7, with live progress. Nothing large is installed before you answer. |
-| **Read** | A PDF reader for *your own copy* of the book: contents list, search, zoom, and your place remembered. |
+| **Setup form** | A first-run page asks three short questions and only then installs everything for chapters 2 to 7, with live progress. Nothing large is installed before you answer. |
+| **Book** | A PDF reader for *your own copy* of the book: contents list, search, zoom, and your place remembered. You tell it once where your PDF is on your computer and it remembers the location. |
 | **Learn** | One card per chapter (2 to 7): a plain-language health check of your setup, notebooks that open in JupyterLab from **your own editable copy**, **Run checks** with clear pass or fail results, a **Quick run** of the whole finetuning pipeline for chapters 6 and 7, "Try changing this" ideas, and run history. |
 | **Ask** | Ask about the code or the book and get formatted Markdown answers from Claude. It reads the author's code itself, searches an index of your book, and cites pages and files. |
-| **Read + Learn, Read + Ask** | The book on the left, the code cards or the questions on the right. **Read this chapter** jumps to the chapter using the PDF's own contents list. |
+| **One window, two panes** | The book on the left, **Learn** or **Ask** on the right, chosen from a simple menu bar under the header (**Book · Learn · Ask**, with **Setup** at the right). Click **Book** to hide or show the book, or its **«** arrow; click the open **Learn** or **Ask** item again to hide that panel. Your layout is remembered. **Read this chapter** jumps to the chapter using the PDF's own contents list. |
 | **Always current** | The dashboard compares your copy of the author's code with GitHub and updates it with one click. |
 | **Self-healing start** | Running `./setup.sh` or `./start.sh` again repairs a broken Python environment, replaces an earlier dashboard that is still running, and restarts the dashboard if it crashes. |
 
@@ -64,8 +64,8 @@ cd llm-from-scratch-companion
 
 1. `./setup.sh` creates a small Python environment (`.venv/`), starts the dashboard and opens your browser. The terminal prints the link: **http://127.0.0.1:8765**.
 2. On first run the browser shows the **setup form**. Answer it and press **Start setup**.
-3. When the three steps finish, the dashboard opens on the **Learn** tab.
-4. Add your PDF in the **Read** tab (or drop it in the `book/` folder) to read alongside the code.
+3. When the three steps finish, the dashboard opens with the book on the left and **Learn** on the right.
+4. Tell the dashboard where your PDF is (the **Book** pane asks, only while none is set) (see [Adding your book](#adding-your-book)). This is optional and only asked for when no PDF is there yet.
 
 Next time, just run `./start.sh` (same thing; `./setup.sh` also works). Press **Ctrl+C** in the terminal to stop the dashboard.
 
@@ -75,8 +75,9 @@ The setup form asks:
 
 1. **Which version of the author's code?** *Latest from GitHub* (recommended), or *the version this project was last verified with* (the commit in `UPSTREAM_VERIFIED`), which is the most predictable choice if something changed upstream.
 2. **Extra libraries for the author's bonus tests?** Optional, about 1 GB (Hugging Face `transformers` and friends). You do not need them for the book's chapters.
-3. **Your copy of the book.** Optional. The PDF is copied into `book/` on your computer.
-4. **Enable the Ask tab?** Optional. It uses your own Claude Code sign-in.
+3. **Enable the Ask tab?** Optional. It uses your own Claude Code sign-in.
+
+The setup form does not ask for the book. You add it afterwards, from the dashboard (see [Adding your book](#adding-your-book)).
 
 Then it runs three steps and shows the log as it goes:
 
@@ -84,7 +85,7 @@ Then it runs three steps and shows the log as it goes:
 2. **Install the libraries**: everything in [`requirements.txt`](requirements.txt), plus the author's package in editable mode.
 3. **Check that everything works**: runs this project's own tests.
 
-You can open the form again any time (the **Setup** link in the header) and change your choices. Submitting it again is safe: existing work is reused and only what is missing is installed.
+You can open the form again any time (**Setup** in the menu bar) and change your choices. Submitting it again is safe: existing work is reused and only what is missing is installed.
 
 ## Using the dashboard
 
@@ -103,13 +104,25 @@ The **Is my setup OK?** box at the top checks Python, PyTorch, the compute devic
 
 The chapters are grouped in the book's three stages, each with its own colour: **foundations** (chapters 2 to 4), **pretraining** (chapter 5) and **finetuning** (chapters 6 and 7).
 
-### Read
+### Book
 
-Load your PDF to read in the browser, with a contents list taken from the PDF itself, page navigation, zoom and text search. Your place is remembered. **Read + Learn** and **Read + Ask** split the window so the book stays open next to the code or the questions.
+#### Adding your book
 
-![Read and Learn side by side](docs/screenshots/side-by-side.png)
+The book is copyrighted and is not included, so until you add it the **Book** pane shows an **Add your copy of the book** card. It appears only while no PDF is in place; once you have added one it never asks again. Three ways to add it:
 
-## The Ask tab
+- **Choose your PDF**: pick the file in your browser (a copy is saved in `book/` on this computer).
+- **Give its location** (recommended): type or paste the file's path on this computer, for example `~/Downloads/Build-a-large-language-model.pdf` (a `file://` link also works), and press **Use this file**. The dashboard **remembers the location** and reads the file where it is, with no copy. The Book pane shows the location with a **Change** link, and if the file moves it asks for the new location.
+- **Drop it in the folder**: put the PDF in `book/` next to this project and reload.
+
+Web links (`https://...`) are not supported: download the PDF you own first. Nothing is uploaded anywhere: the file stays on your computer. To use a different book, press **Change** and add it the same way.
+
+#### Reading
+
+Load your PDF to read in the browser, with a contents list taken from the PDF itself, page navigation, zoom and text search. Your place is remembered. The book stays open next to Learn or Ask; hide either side whenever you want more room.
+
+![Book and Learn side by side](docs/screenshots/side-by-side.png)
+
+## The Ask panel
 
 Ask uses **[Claude Code](https://claude.com/claude-code)**, which you install and sign in to yourself. No API key is needed or stored here, and your own Claude settings, memory and instructions are **not** used: the tutor is given only the project context described below.
 
@@ -125,11 +138,11 @@ Ask uses **[Claude Code](https://claude.com/claude-code)**, which you install an
 
 ![Ask tab](docs/screenshots/ask-answer.png)
 
-**Refreshing the outline.** When the author's code changes, use **Refresh outline** on the Learn tab (it appears when the outline is out of date), or run `python server.py --refresh-outline`. **Update now** does it for you, and `./update.sh` refreshes the outline too.
+**Refreshing the outline.** When the author's code changes, use **Refresh outline** in Learn (it appears when the outline is out of date), or run `python server.py --refresh-outline`. **Update now** does it for you, and `./update.sh` refreshes the outline too.
 
 ## Keeping in sync with the author
 
-- **Update now** (Learn tab) or `./update.sh` fetches the author's repository, fast-forwards your copy to the latest `main`, reinstalls the libraries, refreshes the code outline (and, with **Update now**, the book map), re-runs the checks, and records the verified commit in `UPSTREAM_VERIFIED`.
+- **Update now** (in Learn) or `./update.sh` fetches the author's repository, fast-forwards your copy to the latest `main`, reinstalls the libraries, refreshes the code outline (and, with **Update now**, the book map), re-runs the checks, and records the verified commit in `UPSTREAM_VERIFIED`.
 - The author's folder is **never edited by this project**: notebooks open from your copy in `my-work/`, run outputs go to `runs/`, and the companion's own files live at the repo root. Updates therefore fast-forward cleanly. If you edit files inside `LLMs-from-scratch/` yourself, the dashboard refuses to update and tells you how to restore them.
 
 ## If something goes wrong
@@ -212,12 +225,13 @@ These are the companion's own tests: the dashboard's logic (setup form validatio
 <details><summary>More screenshots</summary>
 
 ![Chapter card](docs/screenshots/chapter-card.png)
-![Read tab](docs/screenshots/read.png)
+![Book pane with the right panel hidden](docs/screenshots/read.png)
 
 </details>
 
 ## Credits and license
 
+- **This companion: Ramana R. Ambore** ([@RamanaAmbore](https://github.com/RamanaAmbore)).
 - **The book and the code: Sebastian Raschka.** *Build a Large Language Model (From Scratch)*, Manning Publications, and [rasbt/LLMs-from-scratch](https://github.com/rasbt/LLMs-from-scratch) (Apache 2.0). Please support the author by buying the book.
 - Front-end libraries bundled in `static/vendor/`, each with its license: [pdf.js](https://mozilla.github.io/pdf.js/) (Apache 2.0), [marked](https://marked.js.org/) (MIT), [DOMPurify](https://github.com/cure53/DOMPurify) (Apache 2.0 / MPL 2.0).
 - The original code in this repository is licensed under Apache 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

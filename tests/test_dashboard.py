@@ -252,3 +252,68 @@ def test_a_good_clone_is_left_alone():
 
 def test_port_comes_from_the_environment_with_safe_fallback():
     assert 1024 <= server.PORT <= 65535
+
+
+# ---- adding the book by file path ------------------------------------------------------------
+import asyncio  # noqa: E402
+
+
+class _Req:
+    def __init__(self, body):
+        self._b = body
+
+    async def json(self):
+        return self._b
+
+
+def _from_path(path):
+    return asyncio.run(server.book_from_path(_Req({"path": path})))
+
+
+def test_book_path_is_remembered_and_read_in_place(tmp_path, monkeypatch):
+    monkeypatch.setattr(server, "BOOK_DIR", tmp_path / "book")
+    monkeypatch.setattr(server, "RUNS", tmp_path / "runs")
+    monkeypatch.setattr(server, "BOOK_LOCATION", tmp_path / "runs" / "book-location.json")
+    pdf = tmp_path / "mine.pdf"
+    pdf.write_bytes(b"%PDF-1.7 fake")
+    assert _from_path(str(pdf))["ok"]
+    assert server._find_book() == pdf.resolve()                      # used where it is
+    assert not (tmp_path / "book").exists()                           # nothing copied
+    assert server.book_status()["path"] == str(pdf.resolve())
+    assert _from_path(pdf.as_uri())["ok"]                             # file:// links work too
+    pdf.unlink()                                                      # the file moves away
+    st = server.book_status()
+    assert st["found"] is False and st["missing"] == str(pdf.resolve())  # remembered, but reported missing
+
+
+def test_uploading_replaces_a_remembered_location(tmp_path, monkeypatch):
+    monkeypatch.setattr(server, "BOOK_DIR", tmp_path / "book")
+    monkeypatch.setattr(server, "RUNS", tmp_path / "runs")
+    monkeypatch.setattr(server, "BOOK_LOCATION", tmp_path / "runs" / "book-location.json")
+    elsewhere = tmp_path / "old.pdf"
+    elsewhere.write_bytes(b"%PDF-1.7 old")
+    _from_path(str(elsewhere))
+    server._save_book(b"%PDF-1.7 uploaded")
+    assert server._find_book() == tmp_path / "book" / "book.pdf"
+
+
+@pytest.mark.parametrize("bad", ["", "   ", "https://example.com/book.pdf", "/no/such/file.pdf", None, 5])
+def test_book_path_rejects_bad_input(bad, tmp_path, monkeypatch):
+    monkeypatch.setattr(server, "BOOK_DIR", tmp_path / "book")
+    monkeypatch.setattr(server, "BOOK_LOCATION", tmp_path / "runs" / "book-location.json")
+    with pytest.raises(HTTPException):
+        _from_path(bad)
+
+
+def test_book_path_rejects_non_pdf_content_and_names(tmp_path, monkeypatch):
+    monkeypatch.setattr(server, "BOOK_DIR", tmp_path / "book")
+    monkeypatch.setattr(server, "RUNS", tmp_path / "runs")
+    monkeypatch.setattr(server, "BOOK_LOCATION", tmp_path / "runs" / "book-location.json")
+    fake = tmp_path / "notes.pdf"
+    fake.write_text("not a pdf")
+    other = tmp_path / "secret.txt"
+    other.write_bytes(b"%PDF-but-wrong-extension")
+    for p in (fake, other):
+        with pytest.raises(HTTPException):
+            _from_path(str(p))
+    assert not (tmp_path / "runs" / "book-location.json").exists()

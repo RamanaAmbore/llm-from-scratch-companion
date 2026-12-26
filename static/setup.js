@@ -1,6 +1,8 @@
 const $ = (s) => document.querySelector(s);
+const OFFLINE = "Cannot reach the dashboard. It may have been stopped or restarted. Reload this page, or run ./start.sh again.";
 const api = async (path, opts) => {
-  const r = await fetch(path, opts);
+  let r;
+  try { r = await fetch(path, opts); } catch { throw new Error(OFFLINE); }
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
   return r.json();
 };
@@ -26,7 +28,6 @@ async function loadInfo() {
     row(info.ollama, info.ollama ? "Ollama is installed (optional, chapter 7 scoring)" : "Ollama not found (optional, chapter 7 scoring)", "Optional: install from ollama.com, then run: ollama pull llama3"),
   );
   $("#claude-state").textContent = info.claude ? "Claude Code found. If you have not signed in yet, run  claude  once in a terminal." : "Claude Code was not found. You can enable the Ask tab now and install it later.";
-  $("#book-state").textContent = info.book ? `A book PDF is already in place (${info.book}).` : "No PDF added yet.";
   $("#verified-sha").textContent = info.verified ? `(${info.verified})` : "";
   if (!info.verified) { const r = document.querySelector('input[name=upstream][value=verified]'); r.disabled = true; }
   const c = info.config;
@@ -37,18 +38,6 @@ async function loadInfo() {
   if (info.running) showProgress();
   return info;
 }
-
-$("#book-file").addEventListener("change", async (e) => {
-  const f = e.target.files[0];
-  if (!f) return;
-  const msg = $("#book-msg");
-  msg.textContent = "Copying...";
-  try {
-    await api("/api/book/upload", { method: "POST", headers: { "Content-Type": "application/pdf" }, body: f });
-    msg.textContent = `Added ${f.name}.`;
-    $("#book-state").textContent = "A book PDF is in place.";
-  } catch (err) { msg.textContent = err.message; }
-});
 
 $("#setup-form").addEventListener("submit", async (e) => {
   e.preventDefault();
