@@ -18,10 +18,11 @@
   </a>
 </header>
 <nav class="menubar" aria-label="Sections">
-  <button class="menu" id="menu-book" title="Show or hide the book">Book</button>
-  <button class="menu wtab" data-tab="learn" title="Run the code (click again to hide)">Learn</button>
-  <button class="menu wtab" data-tab="ask" title="Ask questions (click again to hide)">Ask</button>
+  <button class="menu" id="menu-book" title="Book: read your copy of the book. Click to show or hide it.">Book</button>
+  <button class="menu wtab" data-tab="learn" title="Learn: run and check the author's code, chapter by chapter">Learn</button>
+  <button class="menu wtab" data-tab="ask" title="Ask: questions about the code or the book, answered by Claude">Ask</button>
   <span class="grow"></span>
+  <button class="menu quiet" id="menu-panel" title="Give the book the whole window, or bring Learn and Ask back">Hide panel &raquo;</button>
   <a class="menu" href="/setup" title="Change setup">Setup</a>
 </nav>
 
@@ -61,6 +62,7 @@
 
   <section id="work-panel" aria-label="Workspace">
   <section id="learn-panel" aria-label="Run the code">
+    <p class="pane-intro"><strong>Learn.</strong> Work through the book chapter by chapter: open the author's notebooks (in your own copy), run checks, and see what passes.</p>
     <div id="health-box">
       <div class="row"><h2>Is my setup OK?</h2><button id="health-refresh">Re-check</button></div>
       <div id="health"></div>

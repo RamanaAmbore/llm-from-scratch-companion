@@ -35,14 +35,19 @@ function applyLayout() {
   b.classList.toggle("hide-right", layout.hideRight);
   document.querySelectorAll(".wtab").forEach((w) => w.setAttribute("aria-selected", !layout.hideRight && w.dataset.tab === layout.tab));
   $("#menu-book").setAttribute("aria-selected", !layout.hideRead);
+  const mp = $("#menu-panel");
+  mp.innerHTML = layout.hideRight ? "&laquo; Show panel" : "Hide panel &raquo;";
+  mp.disabled = layout.hideRead;  // one pane always stays visible
   localStorage.setItem("layout", JSON.stringify(layout));
   if (!layout.hideRead && typeof renderPage === "function") renderPage();  // the canvas size depends on the visible width
 }
-// Menu items: Learn and Ask pick what the right-hand panel shows (click the open one again to hide the panel); Book shows or hides the book.
-const setTab = (tab) => { if (tab === layout.tab && !layout.hideRight) layout.hideRight = true; else { layout.tab = tab; layout.hideRight = false; } applyLayout(); };
+// Menu: Learn and Ask only ever switch the right-hand panel (and bring it back if hidden). Book shows or hides the book.
+// "Hide panel" gives the book the whole window.
+const setTab = (tab) => { layout.tab = tab; layout.hideRight = false; applyLayout(); };
 const showBook = () => { layout.hideRead = false; applyLayout(); };
 document.querySelectorAll(".wtab").forEach((w) => w.addEventListener("click", () => setTab(w.dataset.tab)));
 $("#menu-book").onclick = () => { layout.hideRead = !layout.hideRead; applyLayout(); };
+$("#menu-panel").onclick = () => { layout.hideRight = !layout.hideRight; applyLayout(); };
 $("#hide-read").onclick = () => { layout.hideRead = true; applyLayout(); };
 
 /* ------------------------------------------------------------ PDF reader */

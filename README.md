@@ -31,7 +31,7 @@ A local web app for working through **[Build a Large Language Model (From Scratc
 | **Book** | A PDF reader for *your own copy* of the book: contents list, search, zoom, and your place remembered. You tell it once where your PDF is on your computer and it remembers the location. |
 | **Learn** | One card per chapter (2 to 7): a plain-language health check of your setup, notebooks that open in JupyterLab from **your own editable copy**, **Run checks** with clear pass or fail results, a **Quick run** of the whole finetuning pipeline for chapters 6 and 7, "Try changing this" ideas, and run history. |
 | **Ask** | Ask about the code or the book and get formatted Markdown answers from Claude. It reads the author's code itself, searches an index of your book, and cites pages and files. |
-| **One window, two panes** | The book on the left, **Learn** or **Ask** on the right, chosen from a simple menu bar under the header (**Book · Learn · Ask**, with **Setup** at the right). Click **Book** to hide or show the book, or its **«** arrow; click the open **Learn** or **Ask** item again to hide that panel. Your layout is remembered. **Read this chapter** jumps to the chapter using the PDF's own contents list. |
+| **One window, two panes** | The book on the left, **Learn** or **Ask** on the right, chosen from a menu bar under the header: **Book · Learn · Ask**, with **Hide panel »** and **Setup** at the right. Learn and Ask always show their own content; **Book** shows or hides the book; **Hide panel »** gives the book the whole window (and becomes **« Show panel**). Your layout is remembered. See [The three menu items](#the-three-menu-items). |
 | **Always current** | The dashboard compares your copy of the author's code with GitHub and updates it with one click. |
 | **Self-healing start** | Running `./setup.sh` or `./start.sh` again repairs a broken Python environment, replaces an earlier dashboard that is still running, and restarts the dashboard if it crashes. |
 
@@ -88,6 +88,16 @@ Then it runs three steps and shows the log as it goes:
 You can open the form again any time (**Setup** in the menu bar) and change your choices. Submitting it again is safe: existing work is reused and only what is missing is installed.
 
 ## Using the dashboard
+
+### The three menu items
+
+| Menu item | What it is | What you do there |
+|---|---|---|
+| **Book** | A reader for *your own copy* of the PDF. | Read it, search it, jump to a chapter. **This is where you tell the dashboard where your PDF is** (see [Adding your book](#adding-your-book)). It shows only while you want it: click **Book** to show or hide it. |
+| **Learn** | The author's code, chapter by chapter (2 to 7). | Open notebooks from your own editable copy, press **Run checks** or **Quick run**, and see what passes. |
+| **Ask** | A question box answered by Claude. | Ask about the code or the book and get formatted answers that cite files and pages. Needs Claude Code (see [The Ask panel](#the-ask-panel)). |
+
+**Setup** (right of the menu) reopens the setup form. **Hide panel »** hides Learn/Ask so the book fills the window.
 
 ### Learn
 

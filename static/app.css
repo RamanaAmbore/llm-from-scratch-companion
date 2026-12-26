@@ -158,3 +158,5 @@ a.menu { font-weight: 500; }
 /* no PDF yet: no viewer controls or pages, only the card that asks for the book */
 body.no-book #read-panel .toolbar, body.no-book #read-panel #toc, body.no-book #read-panel #page-canvas { display: none; }
 .zoom-label { min-width: 52px; padding: 5px 8px; }
+.menu.quiet { font-weight: 500; font-size: 13px; } .menu:disabled { opacity: .4; cursor: default; }
+.pane-intro { margin: 0 0 14px; color: var(--muted); font-size: 14px; }
