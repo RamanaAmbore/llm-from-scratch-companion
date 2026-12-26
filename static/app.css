@@ -445,3 +445,7 @@ body.collapse-left #collapse-toggle, body.collapse-ask #collapse-toggle { displa
 
 /* PDF controls are right-aligned, leaving a gap after the Read / Code items */
 .menubar .toolbar { margin-left: 0; margin-right: 6px; padding-left: 12px; }
+
+/* byline on a single row (wraps only when the window is too narrow) */
+.brand .byline { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 0; }
+.brand .byline .row + .row::before { content: "\00b7"; margin: 0 .5em; opacity: .8; }
