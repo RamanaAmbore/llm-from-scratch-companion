@@ -362,3 +362,18 @@ body.page-code #rail-left:hover:not(:disabled) { background: #e8d8a8; }
 /* byline slightly smaller */
 .brand .byline { font-size: 13.5px; }
 @media (max-width: 900px) { .brand .byline { font-size: 12.5px; } }
+
+/* ---- one uniform look for Read, Code and Ask ---- */
+#read-panel, #learn-panel, #ask-panel { background: #eef5f6; }
+#read-panel .pane-head, #learn-panel .pane-head, #ask-panel .pane-head { background: #e0eef0; border-bottom: 1px solid var(--line-strong); box-shadow: inset 0 3px 0 var(--accent); }
+#read-panel .pane-head strong, #learn-panel .pane-head strong, #ask-panel .pane-head strong { color: var(--accent-dark); }
+#rail-left, #rail-ask, body.page-read #rail-left, body.page-code #rail-left { background: #e0eef0; color: var(--accent-dark); border-color: var(--line-strong); }
+#rail-left:hover:not(:disabled), #rail-ask:hover:not(:disabled), body.page-read #rail-left:hover:not(:disabled), body.page-code #rail-left:hover:not(:disabled) { background: #cfe5e8; }
+.menu[data-page="code"][aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+#ask-form { border-top-color: var(--line-strong); }
+.chip { color: var(--accent-dark); border-color: var(--line-strong); } .chip:hover:not(:disabled) { background: var(--accent-soft); border-color: var(--accent); }
+.msg.user .bubble { background: #d7ecef; color: var(--ink); } .msg.bot .bubble { border-color: var(--line); }
+#ask-panel .primary { background: var(--accent); border-color: var(--accent); } #ask-panel .primary:hover:not(:disabled) { background: var(--accent-dark); border-color: var(--accent-dark); }
+
+/* header name/title/close buttons stay transparent on hover (the global button hover must not paint them) */
+.brand button.as-text:hover:not(:disabled), .about-close:hover:not(:disabled) { background: none; border-color: transparent; box-shadow: none; }
