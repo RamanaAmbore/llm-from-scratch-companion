@@ -377,3 +377,18 @@ body.page-code #rail-left:hover:not(:disabled) { background: #e8d8a8; }
 
 /* header name/title/close buttons stay transparent on hover (the global button hover must not paint them) */
 .brand button.as-text:hover:not(:disabled), .about-close:hover:not(:disabled) { background: none; border-color: transparent; box-shadow: none; }
+
+/* subtler lines: thin menu underline, hairline panel top edge */
+.menu { border-bottom-width: 2px; }
+.menu:hover:not(:disabled) { border-bottom-color: #cfe3e5; }
+.menu[aria-selected="true"], .menu[data-page="code"][aria-selected="true"] { border-bottom-color: var(--accent); border-bottom-width: 2px; }
+.menubar { box-shadow: none; border-bottom: 1px solid var(--line); }
+#read-panel .pane-head, #learn-panel .pane-head, #ask-panel .pane-head { box-shadow: inset 0 2px 0 rgba(11,116,128,.45); }
+#splitter { width: 6px; }
+main { grid-template-columns: minmax(0, calc(var(--split, .5) * 100%)) 6px minmax(0, 1fr); }
+body.collapse-left main { grid-template-columns: 40px minmax(0, 1fr); } body.collapse-ask main { grid-template-columns: minmax(0, 1fr) 40px; } body.no-ask main { grid-template-columns: minmax(0, 1fr); }
+
+/* wider Setup page */
+.setup-main { max-width: 1040px; padding: 22px 28px 56px; }
+.setup-page .wide { max-width: none; }
+.setup-main > h2, .setup-main > section > h2 { font-size: 20px; }
