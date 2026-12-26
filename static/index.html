@@ -22,7 +22,6 @@
   <button class="menu" data-page="read" title="Read: your copy of the book (the Ask panel stays beside it)">Read</button>
   <button class="menu" data-page="code" title="Code: run and check the author's code, chapter by chapter (the Ask panel stays beside it)">Code</button>
   <div class="toolbar" aria-label="Book controls">
-  <button id="book-loc" class="booklink" hidden></button>
         <button id="toc-btn" title="Contents">Contents</button>
         <button id="prev" title="Previous page">&larr;</button>
         <label>Page <input id="page-input" type="number" min="1" value="1"> / <span id="page-count">-</span></label>
@@ -33,6 +32,7 @@
         <input id="search" type="search" placeholder="Search the book">
         <button id="search-next">Find next</button>
         <span id="search-status" class="muted"></span>
+        <button id="book-loc" class="booklink" hidden></button>
   </div>
   <span class="grow"></span>
   <button id="collapse-left" class="pane-toggle" title="Collapse this side (Ask takes the whole window)" aria-label="Collapse Read or Code">&laquo;</button>

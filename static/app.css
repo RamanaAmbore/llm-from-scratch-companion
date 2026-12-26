@@ -431,3 +431,11 @@ body.page-read:not(.no-book):not(.collapse-left) .menubar .toolbar { display: fl
 .menubar .toolbar input[type=number] { width: 68px; } .menubar .toolbar input[type=search] { width: 150px; min-width: 80px; }
 .menubar .toolbar .booklink { margin: 0 6px 0 0; max-width: 26ch; flex: 0 1 auto; }
 @media (max-width: 1150px) { #search-status { display: none; } .menubar .toolbar input[type=search] { width: 110px; } }
+
+/* compact book controls: the menu bar keeps the same height on Read as on Code */
+.menubar .toolbar button, .menubar .toolbar input, .menubar .toolbar label { font-size: 13px; line-height: 1.2; }
+.menubar .toolbar button:not(.booklink) { padding: 1px 8px; border-radius: 6px; box-shadow: none; }
+.menubar .toolbar input { padding: 1px 6px; border-radius: 6px; height: 24px; }
+.menubar .toolbar button:not(.booklink) { height: 24px; }
+.menubar .toolbar .booklink { font-size: 13px; }
+.menubar .toolbar .booklink { margin: 0 0 0 6px; }
