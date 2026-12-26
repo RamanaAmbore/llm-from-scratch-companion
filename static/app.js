@@ -36,24 +36,28 @@ function applyLayout() {
   b.classList.toggle("collapse-ask", layout.collapseAsk);
   document.querySelector("main").style.setProperty("--split", layout.split);
   document.querySelectorAll("[data-page]").forEach((m) => m.setAttribute("aria-selected", m.dataset.page === layout.page));
-  const tog = $("#collapse-toggle");   // one button, one place: its arrow and action depend on the current layout
-  if (layout.collapseLeft) { tog.innerHTML = "&raquo;"; tog.title = "Show the Read/Code side again"; tog.setAttribute("aria-label", tog.title); }
-  else if (layout.collapseAsk) { tog.innerHTML = "&laquo;"; tog.title = "Show Ask again"; tog.setAttribute("aria-label", tog.title); }
-  else { tog.innerHTML = "&laquo;"; tog.title = "Collapse Read or Code (Ask takes the whole window). Drag the divider to the right edge to collapse Ask."; tog.setAttribute("aria-label", "Collapse Read or Code"); }
-  $("#rail-left").innerHTML = layout.page === "read" ? "&raquo; Read" : "&raquo; Code";
+  // « and » are both always there: they move the divider one step. View: left only, both, right only.
+  const view = layout.collapseAsk ? "left" : layout.collapseLeft ? "right" : "both";
+  const L = $("#pane-left"), R = $("#pane-right");
+  L.disabled = view === "right"; R.disabled = view === "left";
+  L.title = view === "left" ? "Show both sides" : view === "both" ? "Hide the left side (Ask only)" : "";
+  R.title = view === "right" ? "Show both sides" : view === "both" ? "Hide Ask (left side only)" : "";
+  L.setAttribute("aria-label", L.title || "Left side hidden"); R.setAttribute("aria-label", R.title || "Ask hidden");
   localStorage.setItem("layout", JSON.stringify(layout));
   if (layout.page === "read" && !layout.collapseLeft && typeof renderPage === "function") renderPage();  // page width follows the panel width
   if (layout.page === "read" && !layout.collapseLeft && b.classList.contains("no-book") && !$("#no-book").hidden) setTimeout(() => $("#pdf-path").focus(), 0);
 }
 // Two pages, Read (the book) and Code (the author's code). The Ask panel sits beside both. Either side can be
-// collapsed to a thin rail, and the other then takes the whole window.
+// hidden with « and », and the other then takes the whole window.
 const goPage = (p) => { layout.page = p; applyLayout(); };
 const showBook = () => { layout.page = "read"; layout.collapseLeft = false; applyLayout(); };
 document.querySelectorAll("[data-page]").forEach((m) => m.addEventListener("click", () => goPage(m.dataset.page)));
 const collapseLeft = () => { layout.collapseLeft = true; layout.collapseAsk = false; applyLayout(); };
-$("#collapse-toggle").onclick = () => {
-  if (layout.collapseLeft || layout.collapseAsk) { layout.collapseLeft = layout.collapseAsk = false; applyLayout(); }  // restore both
-  else collapseLeft();
+$("#pane-left").onclick = () => {   // « : left only -> both -> right only
+  if (layout.collapseAsk) { layout.collapseAsk = false; applyLayout(); } else if (!layout.collapseLeft) collapseLeft();
+};
+$("#pane-right").onclick = () => {  // » : right only -> both -> left only
+  if (layout.collapseLeft) { layout.collapseLeft = false; applyLayout(); } else if (!layout.collapseAsk) { layout.collapseAsk = true; layout.collapseLeft = false; applyLayout(); }
 };
 // Divider between the left page (Read or Code) and Ask: drag, arrow keys, double-click to reset.
 const splitter = $("#splitter"), mainEl = document.querySelector("main");
@@ -86,8 +90,6 @@ splitter.addEventListener("keydown", (e) => {
   else if (e.key === "ArrowRight") { setSplit(layout.split + 0.03); e.preventDefault(); }
   else if (e.key === "Home" || e.key === "Enter") { setSplit(0.5); e.preventDefault(); }
 });
-$("#rail-left").onclick = () => { layout.collapseLeft = false; applyLayout(); };
-$("#rail-ask").onclick = () => { layout.collapseAsk = false; applyLayout(); };
 
 /* ------------------------------------------------------------ PDF reader */
 const DB = "book-store";

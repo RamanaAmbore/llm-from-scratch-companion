@@ -199,7 +199,7 @@ body.no-book #read-panel .toolbar, body.no-book #read-panel #toc, body.no-book #
 .ask-need { padding: 24px 28px; overflow: auto; flex: 1; }
 .ask-need h2 { margin-top: 0; }
 body.no-ask main { grid-template-columns: minmax(0, 1fr); }
-body.no-ask #ask-panel, body.no-ask #splitter, body.no-ask #rail-ask, body.no-ask #collapse-toggle { display: none !important; }
+body.no-ask #ask-panel, body.no-ask #splitter, body.no-ask #pane-left, body.no-ask #pane-right { display: none !important; }
 .btnlink { font: inherit; padding: 5px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: inherit; text-decoration: none; }
 .btnlink:hover { border-color: var(--accent); }
 .nbs a.gh { margin-left: 4px; }
@@ -449,3 +449,9 @@ body.collapse-left #collapse-toggle, body.collapse-ask #collapse-toggle { displa
 /* byline on a single row (wraps only when the window is too narrow) */
 .brand .byline { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 0; }
 .brand .byline .row + .row::before { content: "\00b7"; margin: 0 .5em; opacity: .8; }
+
+/* no side bars: one side can be hidden and the other fills the window; « and » step through left only / both / right only */
+body.collapse-left main, body.collapse-ask main { grid-template-columns: minmax(0, 1fr); }
+body.collapse-left #rail-left, body.collapse-ask #rail-ask, .rail { display: none !important; }
+#pane-left, #pane-right { display: inline-block; visibility: visible; }
+.menubar .pane-toggle:disabled { opacity: .28; cursor: default; }

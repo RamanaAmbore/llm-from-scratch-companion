@@ -35,7 +35,8 @@
         <span id="search-status" class="muted"></span>
         <button id="book-loc" class="booklink" hidden></button>
   </div>
-  <button id="collapse-toggle" class="pane-toggle" title="Collapse Read or Code (Ask takes the whole window)" aria-label="Collapse Read or Code">&laquo;</button>
+  <button id="pane-left" class="pane-toggle" aria-label="Narrow the left side">&laquo;</button>
+  <button id="pane-right" class="pane-toggle" aria-label="Narrow the right side">&raquo;</button>
   <a class="menu" href="/setup" title="Change setup">Setup</a>
 </nav>
 
@@ -55,7 +56,6 @@
       Book: <a href="https://www.manning.com/books/build-a-large-language-model-from-scratch" target="_blank" rel="noreferrer">Manning</a>.
     </p>
   </section>
-  <button id="rail-left" class="rail" title="Show this panel">&raquo; Read</button>
   <section id="read-panel" aria-label="Read the book">
     <div class="reader">
       <aside id="toc" hidden></aside>
@@ -107,7 +107,6 @@
       <p class="muted ask-foot">Your question, plus any book text Claude finds or you include, goes to Claude through your own Claude Code sign-in. Claude can only read the author's code and the text index of your book, and cannot change anything.</p>
     </form>
   </section>
-  <button id="rail-ask" class="rail" title="Show Ask">Ask &laquo;</button>
 </main>
 
 <script type="module" src="/static/app.js"></script>
