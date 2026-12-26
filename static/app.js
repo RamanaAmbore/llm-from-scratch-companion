@@ -113,8 +113,10 @@ function showBookLocation(status) {
   const box = $("#book-loc");
   box.hidden = !status || !status.found;
   if (box.hidden) return;
-  box.replaceChildren(el("span", { title: status.path }, "Book: " + status.path + " "),
-    el("button", { onclick: () => showBookCard(status.path) }, "Change"));
+  const name = status.path.split(/[\\/]/).pop();
+  box.textContent = name;
+  box.title = status.path + "\nClick to use a different book";
+  box.onclick = () => { showBook(); showBookCard(status.path); };
 }
 
 function showBookCard(prefill = "", problem = "") {

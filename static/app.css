@@ -156,7 +156,6 @@ header.site-head button:focus-visible, header.site-head a:focus-visible { outlin
 .card:hover { box-shadow: 0 2px 10px rgba(10,74,87,.10); }
 
 .pathrow { display: flex; gap: 8px; margin: 6px 0; } .pathrow input { flex: 1; min-width: 0; }
-#book-loc { display: inline-flex; gap: 6px; align-items: center; max-width: 100%; } #book-loc span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 36ch; }
 
 /* ---- menu bar under the header: plain text items, not buttons ---- */
 .menubar { display: flex; align-items: stretch; gap: 2px; padding: 0 20px; background: var(--panel); border-bottom: 1px solid var(--line); }
@@ -417,3 +416,8 @@ body.collapse-left #collapse-left, body.collapse-ask #collapse-ask { display: in
 #pages { min-width: 100%; }
 .pg { margin: 0 auto 4px; box-shadow: none; }
 .reader { gap: 0; }
+
+/* the book's file name sits in the menu bar as a link; clicking it opens the change-book field */
+.menubar .booklink { align-self: center; margin-left: 10px; padding: 2px 4px; max-width: 34ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: none; border: 0; box-shadow: none; color: var(--accent); font-size: 14px; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(11,116,128,.45); }
+.menubar .booklink:hover:not(:disabled) { background: none; color: var(--accent-dark); text-decoration-color: currentColor; }
+.menubar .booklink[hidden] { display: none; }
