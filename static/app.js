@@ -23,32 +23,32 @@ const api = async (path, opts) => {
 };
 
 /* ------------------------------------------------------------ tabs */
-const hadSavedLayout = localStorage.getItem("layout") !== null;
-const layout = { tab: "learn", hideRead: window.innerWidth < 900 || !hadSavedLayout, hideRight: false, ...JSON.parse(localStorage.getItem("layout") || "{}") };  // first visit and narrow windows start with one pane; the book appears once a PDF is found
+const savedLayout = JSON.parse(localStorage.getItem("layout") || "{}");
+const layout = { page: savedLayout.page === "code" || savedLayout.page === "learn" ? "code" : "read", collapseLeft: !!savedLayout.collapseLeft, collapseAsk: !!savedLayout.collapseAsk };
 function applyLayout() {
-  if (layout.hideRead && layout.hideRight) layout.hideRight = false;  // one side always stays
-  if (!["learn", "ask"].includes(layout.tab)) layout.tab = "learn";
+  if (layout.collapseLeft && layout.collapseAsk) layout.collapseAsk = false;  // one panel always stays open
   const b = document.body;
-  b.classList.toggle("tab-learn", layout.tab === "learn");
-  b.classList.toggle("tab-ask", layout.tab === "ask");
-  b.classList.toggle("hide-read", layout.hideRead);
-  b.classList.toggle("hide-right", layout.hideRight);
-  document.querySelectorAll(".wtab").forEach((w) => w.setAttribute("aria-selected", !layout.hideRight && w.dataset.tab === layout.tab));
-  $("#menu-book").setAttribute("aria-selected", !layout.hideRead);
-  const mp = $("#menu-panel");
-  mp.innerHTML = layout.hideRight ? "&laquo; Show panel" : "Hide panel &raquo;";
-  mp.disabled = layout.hideRead;  // one pane always stays visible
+  b.classList.toggle("page-code", layout.page === "code");
+  b.classList.toggle("page-read", layout.page === "read");
+  b.classList.toggle("collapse-left", layout.collapseLeft);
+  b.classList.toggle("collapse-ask", layout.collapseAsk);
+  document.querySelectorAll("[data-page]").forEach((m) => m.setAttribute("aria-selected", m.dataset.page === layout.page));
+  $("#rail-left").innerHTML = layout.page === "read" ? "&raquo; Read" : "&raquo; Code";
   localStorage.setItem("layout", JSON.stringify(layout));
-  if (!layout.hideRead && typeof renderPage === "function") renderPage();  // the canvas size depends on the visible width
+  if (layout.page === "read" && !layout.collapseLeft && typeof renderPage === "function") renderPage();  // page width follows the panel width
+  if (layout.page === "read" && !layout.collapseLeft && b.classList.contains("no-book") && !$("#no-book").hidden) setTimeout(() => $("#pdf-path").focus(), 0);
 }
-// Menu: Learn and Ask only ever switch the right-hand panel (and bring it back if hidden). Book shows or hides the book.
-// "Hide panel" gives the book the whole window.
-const setTab = (tab) => { layout.tab = tab; layout.hideRight = false; applyLayout(); };
-const showBook = () => { layout.hideRead = false; applyLayout(); };
-document.querySelectorAll(".wtab").forEach((w) => w.addEventListener("click", () => setTab(w.dataset.tab)));
-$("#menu-book").onclick = () => { layout.hideRead = !layout.hideRead; applyLayout(); };
-$("#menu-panel").onclick = () => { layout.hideRight = !layout.hideRight; applyLayout(); };
-$("#hide-read").onclick = () => { layout.hideRead = true; applyLayout(); };
+// Two pages, Read (the book) and Code (the author's code). The Ask panel sits beside both. Either side can be
+// collapsed to a thin rail, and the other then takes the whole window.
+const goPage = (p) => { layout.page = p; applyLayout(); };
+const showBook = () => { layout.page = "read"; layout.collapseLeft = false; applyLayout(); };
+document.querySelectorAll("[data-page]").forEach((m) => m.addEventListener("click", () => goPage(m.dataset.page)));
+const collapseLeft = () => { layout.collapseLeft = true; layout.collapseAsk = false; applyLayout(); };
+$("#collapse-book").onclick = collapseLeft;
+$("#collapse-learn").onclick = collapseLeft;
+$("#collapse-ask").onclick = () => { layout.collapseAsk = true; layout.collapseLeft = false; applyLayout(); };
+$("#rail-left").onclick = () => { layout.collapseLeft = false; applyLayout(); };
+$("#rail-ask").onclick = () => { layout.collapseAsk = false; applyLayout(); };
 
 /* ------------------------------------------------------------ PDF reader */
 const DB = "book-store";
@@ -77,8 +77,8 @@ async function openDoc(data) {
 
 function setNoBook(none) {
   document.body.classList.toggle("no-book", none);
-  // first visit with a PDF in place: open the book next to the code (with no PDF the book pane stays hidden)
-  if (!none && !hadSavedLayout && window.innerWidth >= 900 && layout.hideRead) { layout.hideRead = false; applyLayout(); }
+  // first visit and no PDF yet: open on Code (Read would only show the add-your-book card)
+  if (none && !savedLayout.page && layout.page === "read") { layout.page = "code"; applyLayout(); }
 }
 
 function showBookLocation(status) {
@@ -93,6 +93,7 @@ function showBookCard(prefill = "", problem = "") {
   $("#no-book").hidden = false;
   $("#page-canvas").hidden = true;
   $("#pdf-path").value = prefill;
+  setTimeout(() => $("#pdf-path").focus(), 0);
   $("#pdf-path-msg").textContent = problem;
   $("#no-book-cancel").hidden = !doc;
   if (doc) $("#no-book-cancel").onclick = () => { $("#no-book").hidden = true; $("#page-canvas").hidden = false; };
@@ -131,6 +132,7 @@ $("#pdf-file").addEventListener("change", async (e) => {
   api("/api/book/status").then(showBookLocation).catch(() => {});
 });
 
+$("#pdf-path").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("#pdf-path-btn").click(); } });
 $("#pdf-path-btn").addEventListener("click", async () => {
   const msg = $("#pdf-path-msg");
   msg.textContent = "Checking...";
@@ -182,7 +184,7 @@ $("#zoom-label").onclick = () => { zoom = 1; renderPage(); };  // back to full w
 new ResizeObserver(() => { if (doc && Math.abs($("#canvas-wrap").clientWidth - lastWidth) > 2) renderPage(); }).observe($("#canvas-wrap"));
 $("#toc-btn").onclick = () => { $("#toc").hidden = !$("#toc").hidden; };
 document.addEventListener("keydown", (e) => {
-  if (["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName) || e.target.closest("#work-panel") || document.body.classList.contains("hide-read")) return;
+  if (["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName) || layout.page !== "read" || layout.collapseLeft || e.target.closest("#ask-panel")) return;
   if (e.key === "ArrowRight" || e.key === "PageDown") goto(pageNum + 1);
   if (e.key === "ArrowLeft" || e.key === "PageUp") goto(pageNum - 1);
 });
@@ -369,7 +371,7 @@ async function pollIndex() {
     if (st.state === "building") { note.textContent = `Indexing your book... ${st.done}/${st.total || "?"}`; setTimeout(pollIndex, 1500); }
     else if (st.state === "ready") { note.textContent = "Book indexed (one time)."; box.disabled = false; }
     else if (st.hasBook) { note.textContent = "Your book will be indexed once, when you ask your first question."; box.disabled = false; }
-    else { box.checked = false; box.disabled = true; note.textContent = "No book added yet (use the Read tab or Setup)."; }
+    else { box.checked = false; box.disabled = true; note.textContent = "No book added yet (give its location on the Read page)."; }
   } catch { /* server restarting */ }
 }
 pollIndex();

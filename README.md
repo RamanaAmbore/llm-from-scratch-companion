@@ -4,7 +4,7 @@ A local web app for working through **[Build a Large Language Model (From Scratc
 
 > **Unofficial companion, built by Ramana R. Ambore.** All credit for the book and the code goes to **Sebastian Raschka**. `./setup.sh` clones the author's code from [rasbt/LLMs-from-scratch](https://github.com/rasbt/LLMs-from-scratch) (Apache 2.0) and this project adds a setup form, tests and a learning dashboard on top. **It contains neither the book nor the author's code.** See [NOTICE](NOTICE).
 
-![Learn](docs/screenshots/learn.png)
+![Code page with the Ask panel](docs/screenshots/learn.png)
 
 ## Contents
 
@@ -29,15 +29,15 @@ A local web app for working through **[Build a Large Language Model (From Scratc
 |---|---|
 | **Setup form** | A first-run page asks three short questions and only then installs everything for chapters 2 to 7, with live progress. Nothing large is installed before you answer. |
 | **Book** | A PDF reader for *your own copy* of the book: contents list, search, zoom, and your place remembered. You tell it once where your PDF is on your computer and it remembers the location. |
-| **Learn** | One card per chapter (2 to 7): a plain-language health check of your setup, notebooks that open in JupyterLab from **your own editable copy**, **Run checks** with clear pass or fail results, a **Quick run** of the whole finetuning pipeline for chapters 6 and 7, "Try changing this" ideas, and run history. |
+| **Code** | One card per chapter (2 to 7): a plain-language health check of your setup, notebooks that open in JupyterLab from **your own editable copy**, **Run checks** with clear pass or fail results, a **Quick run** of the whole finetuning pipeline for chapters 6 and 7, "Try changing this" ideas, and run history. |
 | **Ask** | Ask about the code or the book and get formatted Markdown answers from Claude. It reads the author's code itself, searches an index of your book, and cites pages and files. |
-| **One window, two panes** | The book on the left, **Learn** or **Ask** on the right, chosen from a menu bar under the header: **Book · Learn · Ask**, with **Hide panel »** and **Setup** at the right. Learn and Ask always show their own content; **Book** shows or hides the book; **Hide panel »** gives the book the whole window (and becomes **« Show panel**). Your layout is remembered. See [The three menu items](#the-three-menu-items). |
+| **One window, two pages** | Two menu items, **Read** (the book) and **Code** (the author's code, chapter by chapter). The **Ask** panel sits on the right of *both* pages and is the same panel on each, so a conversation carries over when you switch. Any side can be collapsed to a thin bar with its **«** or **»** arrow, and the other side then takes the whole window, PDF included. Your layout is remembered. See [The two pages and the Ask panel](#the-two-pages-and-the-ask-panel). |
 | **Always current** | The dashboard compares your copy of the author's code with GitHub and updates it with one click. |
 | **Self-healing start** | Running `./setup.sh` or `./start.sh` again repairs a broken Python environment, replaces an earlier dashboard that is still running, and restarts the dashboard if it crashes. |
 
 <p>
 <img src="docs/screenshots/setup-form.png" width="49%" alt="Setup form">
-<img src="docs/screenshots/ask-answer.png" width="49%" alt="Ask tab">
+<img src="docs/screenshots/ask-answer.png" width="49%" alt="Ask panel">
 </p>
 
 ## Requirements
@@ -48,7 +48,7 @@ A local web app for working through **[Build a Large Language Model (From Scratc
 | `git` | macOS: `xcode-select --install`. |
 | Internet on first setup | To clone the author's code and download Python packages. |
 | About 3 GB of free disk | PyTorch, TensorFlow and JupyterLab. About 1 GB more if you tick the optional extra libraries. |
-| [Claude Code](https://claude.com/claude-code) (optional) | Only for the **Ask** tab. Install it, then run `claude` once in a terminal to sign in. |
+| [Claude Code](https://claude.com/claude-code) (optional) | Only for the **Ask** panel. Install it, then run `claude` once in a terminal to sign in. |
 | A copy of the book as a PDF (optional) | Only for **Read** and for book-aware answers in **Ask**. You must have your own copy; see [Safety and privacy](#safety-and-privacy). |
 | [Ollama](https://ollama.com) (optional) | Only for the optional scoring step in chapter 7. |
 
@@ -64,7 +64,7 @@ cd llm-from-scratch-companion
 
 1. `./setup.sh` creates a small Python environment (`.venv/`), starts the dashboard and opens your browser. The terminal prints the link: **http://127.0.0.1:8765**.
 2. On first run the browser shows the **setup form**. Answer it and press **Start setup**.
-3. When the three steps finish, the dashboard opens with the book on the left and **Learn** on the right.
+3. When the three steps finish, the dashboard opens with the page on the left and the **Ask** panel on the right.
 4. Tell the dashboard where your PDF is (the **Book** pane asks, only while none is set) (see [Adding your book](#adding-your-book)). This is optional and only asked for when no PDF is there yet.
 
 Next time, just run `./start.sh` (same thing; `./setup.sh` also works). Press **Ctrl+C** in the terminal to stop the dashboard.
@@ -75,7 +75,7 @@ The setup form asks:
 
 1. **Which version of the author's code?** *Latest from GitHub* (recommended), or *the version this project was last verified with* (the commit in `UPSTREAM_VERIFIED`), which is the most predictable choice if something changed upstream.
 2. **Extra libraries for the author's bonus tests?** Optional, about 1 GB (Hugging Face `transformers` and friends). You do not need them for the book's chapters.
-3. **Enable the Ask tab?** Optional. It uses your own Claude Code sign-in.
+3. **Enable the Ask panel?** Optional. It uses your own Claude Code sign-in.
 
 The setup form does not ask for the book. You add it afterwards, from the dashboard (see [Adding your book](#adding-your-book)).
 
@@ -89,17 +89,17 @@ You can open the form again any time (**Setup** in the menu bar) and change your
 
 ## Using the dashboard
 
-### The three menu items
+### The two pages and the Ask panel
 
-| Menu item | What it is | What you do there |
+| Where | What it is | What you do there |
 |---|---|---|
-| **Book** | A reader for *your own copy* of the PDF. | Read it, search it, jump to a chapter. **This is where you tell the dashboard where your PDF is** (see [Adding your book](#adding-your-book)). It shows only while you want it: click **Book** to show or hide it. |
-| **Learn** | The author's code, chapter by chapter (2 to 7). | Open notebooks from your own editable copy, press **Run checks** or **Quick run**, and see what passes. |
-| **Ask** | A question box answered by Claude. | Ask about the code or the book and get formatted answers that cite files and pages. Needs Claude Code (see [The Ask panel](#the-ask-panel)). |
+| **Read** (menu) | A reader for *your own copy* of the PDF. | Read it, search it, jump to a chapter. **This is where you tell the dashboard where your PDF is** (see [Adding your book](#adding-your-book)). |
+| **Code** (menu) | The author's code, chapter by chapter (2 to 7). | Open notebooks from your own editable copy, press **Run checks** or **Quick run**, and see what passes. |
+| **Ask** (panel on the right of both pages) | A question box answered by Claude. | Ask about the code or the book and get formatted answers that cite files and pages. Needs Claude Code (see [The Ask panel](#the-ask-panel)). |
 
-**Setup** (right of the menu) reopens the setup form. **Hide panel »** hides Learn/Ask so the book fills the window.
+**Collapsing.** Each side has a **«** (left side) or **»** (Ask) arrow in its header. Collapse one and the other fills the window; click the thin bar to bring it back. One side always stays open. **Setup** (right of the menu) reopens the setup form. On a first visit with no PDF the dashboard opens on **Code**.
 
-### Learn
+### Code
 
 Each chapter card has:
 
@@ -128,9 +128,9 @@ Web links (`https://...`) are not supported: download the PDF you own first. Not
 
 #### Reading
 
-Load your PDF to read in the browser, with a contents list taken from the PDF itself, page navigation, text search, and zoom. Pages fill the full width of the pane by default (**Fit**) and refit when you resize the window or hide the other pane; **+** and **-** zoom from there, and clicking the zoom label returns to **Fit**. Your place is remembered. The book stays open next to Learn or Ask; hide either side whenever you want more room.
+Load your PDF to read in the browser, with a contents list taken from the PDF itself, page navigation, text search, and zoom. Pages fill the full width of the pane by default (**Fit**) and refit when you resize the window or collapse the Ask panel; **+** and **-** zoom from there, and clicking the zoom label returns to **Fit**. Your place is remembered. The Ask panel stays beside it; collapse Ask with its **»** arrow and the book takes the whole window.
 
-![Book and Learn side by side](docs/screenshots/side-by-side.png)
+![Code and Ask side by side](docs/screenshots/side-by-side.png)
 
 ## The Ask panel
 
@@ -146,13 +146,13 @@ Ask uses **[Claude Code](https://claude.com/claude-code)**, which you install an
 
 **Using it.** Pick a chapter, optionally tick **Search the whole book** or **Also include page(s)**, and ask. Answers stream in as Markdown with headings, tables and copyable code blocks, and cite files and pages (for example "section 3.5.3, p. 102, `CausalAttention` at `pkg/llms_from_scratch/ch03.py:52`"). Follow-up questions keep the conversation; **New conversation** starts fresh. Answers are sanitised before they are displayed.
 
-![Ask tab](docs/screenshots/ask-answer.png)
+![Ask panel](docs/screenshots/ask-answer.png)
 
-**Refreshing the outline.** When the author's code changes, use **Refresh outline** in Learn (it appears when the outline is out of date), or run `python server.py --refresh-outline`. **Update now** does it for you, and `./update.sh` refreshes the outline too.
+**Refreshing the outline.** When the author's code changes, use **Refresh outline** on the Code page (it appears when the outline is out of date), or run `python server.py --refresh-outline`. **Update now** does it for you, and `./update.sh` refreshes the outline too.
 
 ## Keeping in sync with the author
 
-- **Update now** (in Learn) or `./update.sh` fetches the author's repository, fast-forwards your copy to the latest `main`, reinstalls the libraries, refreshes the code outline (and, with **Update now**, the book map), re-runs the checks, and records the verified commit in `UPSTREAM_VERIFIED`.
+- **Update now** (on the Code page) or `./update.sh` fetches the author's repository, fast-forwards your copy to the latest `main`, reinstalls the libraries, refreshes the code outline (and, with **Update now**, the book map), re-runs the checks, and records the verified commit in `UPSTREAM_VERIFIED`.
 - The author's folder is **never edited by this project**: notebooks open from your copy in `my-work/`, run outputs go to `runs/`, and the companion's own files live at the repo root. Updates therefore fast-forward cleanly. If you edit files inside `LLMs-from-scratch/` yourself, the dashboard refuses to update and tells you how to restore them.
 
 ## If something goes wrong
@@ -186,7 +186,7 @@ llm-from-scratch-companion/
 ├── static/                           the pages (vanilla JS, vendored pdf.js, marked and DOMPurify)
 ├── chapters.json                     chapters, notebooks, checks and quick runs: the only things the dashboard can run
 ├── requirements.txt                  every library needed, in one file
-├── CODE_OUTLINE.md · TUTOR_CONTEXT.md   project context given to Claude in the Ask tab
+├── CODE_OUTLINE.md · TUTOR_CONTEXT.md   project context given to Claude in the Ask panel
 ├── UPSTREAM_VERIFIED                 the author's commit this project was last verified against
 ├── tests/                            companion tests (chapters 2 and 3, and the dashboard's own logic)
 ├── docs/screenshots/                 the images in this README
@@ -223,7 +223,7 @@ llm-from-scratch-companion/
 .venv/bin/python -m pytest tests -q
 ```
 
-These are the companion's own tests: the dashboard's logic (setup form validation, prompts, the code outline and book-to-code map, the Claude Code event stream with a stand-in `claude`, the self-healing start-up checks, file-reference checks for `chapters.json`) and the chapter 2 and 3 checks. The author's own tests are run from the Learn tab (**Run checks**) or directly, for example `pytest LLMs-from-scratch/pkg`.
+These are the companion's own tests: the dashboard's logic (setup form validation, prompts, the code outline and book-to-code map, the Claude Code event stream with a stand-in `claude`, the self-healing start-up checks, file-reference checks for `chapters.json`) and the chapter 2 and 3 checks. The author's own tests are run from the Code page (**Run checks**) or directly, for example `pytest LLMs-from-scratch/pkg`.
 
 ## Known issues
 

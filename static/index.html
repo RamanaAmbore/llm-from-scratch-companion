@@ -7,7 +7,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 rx=%273%27 fill=%27%230d7a86%27/%3E%3Ctext x=%278%27 y=%2712%27 font-size=%2711%27 text-anchor=%27middle%27 fill=%27white%27 font-family=%27sans-serif%27%3EL%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="/static/app.css">
 </head>
-<body class="tab-learn">
+<body class="page-read">
 <header class="site-head">
   <a class="brand" href="/" title="Learning companion home">
     <span class="logo" aria-hidden="true"><svg viewBox="0 0 32 32" width="34" height="34"><rect width="32" height="32" rx="8" fill="#fff" fill-opacity=".14"/><path d="M7 22V10m0 12h6M16 22V10l4 8 4-8v12" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
@@ -18,18 +18,34 @@
   </a>
 </header>
 <nav class="menubar" aria-label="Sections">
-  <button class="menu" id="menu-book" title="Book: read your copy of the book. Click to show or hide it.">Book</button>
-  <button class="menu wtab" data-tab="learn" title="Learn: run and check the author's code, chapter by chapter">Learn</button>
-  <button class="menu wtab" data-tab="ask" title="Ask: questions about the code or the book, answered by Claude">Ask</button>
+  <button class="menu" data-page="read" title="Read: your copy of the book (the Ask panel stays beside it)">Read</button>
+  <button class="menu" data-page="code" title="Code: run and check the author's code, chapter by chapter (the Ask panel stays beside it)">Code</button>
   <span class="grow"></span>
-  <button class="menu quiet" id="menu-panel" title="Give the book the whole window, or bring Learn and Ask back">Hide panel &raquo;</button>
   <a class="menu" href="/setup" title="Change setup">Setup</a>
 </nav>
 
 <main>
+  <section id="learn-panel" aria-label="Run the code">
+    <div class="pane-head sticky"><strong>Code</strong><span class="muted">the author's code, chapter by chapter</span><span class="grow"></span><button id="collapse-learn" class="pane-toggle" title="Collapse Code (Ask takes the whole window)" aria-label="Collapse Code">&laquo;</button></div>
+    <p class="pane-intro">Work through the book chapter by chapter: open the author's notebooks (in your own copy), run checks, and see what passes.</p>
+    <div id="health-box">
+      <div class="row"><h2>Is my setup OK?</h2><button id="health-refresh">Re-check</button></div>
+      <div id="health"></div>
+    </div>
+    <div id="sync-box" class="card"><div class="row"><div id="sync-msg">Checking the author's repo...</div><button id="sync-btn" hidden>Update now</button></div>
+      <div class="row"><div id="outline-msg" class="muted"></div><button id="outline-btn" hidden>Refresh outline</button></div></div>
+    <div id="chapters"></div>
+    <p class="muted foot">
+      Unofficial companion, built by <strong>Ramana R. Ambore</strong>, to <em>Build a Large Language Model (From Scratch)</em> by Sebastian Raschka.
+      Code: <a href="https://github.com/rasbt/LLMs-from-scratch" target="_blank" rel="noreferrer">rasbt/LLMs-from-scratch</a> (Apache 2.0).
+      Book: <a href="https://www.manning.com/books/build-a-large-language-model-from-scratch" target="_blank" rel="noreferrer">Manning</a>.
+    </p>
+  </section>
+  <button id="rail-left" class="rail" title="Show this panel">&raquo; Read</button>
   <section id="read-panel" aria-label="Read the book">
+    <div class="pane-head"><strong>Read</strong><span class="muted">your copy of the book</span><span class="grow"></span>
+      <button id="collapse-book" class="pane-toggle" title="Collapse the book (Ask takes the whole window)" aria-label="Collapse the book">&laquo;</button></div>
     <div class="toolbar">
-      <button id="hide-read" class="pane-toggle" title="Hide the book" aria-label="Hide the book">&laquo;</button>
       <button id="toc-btn" title="Contents">Contents</button>
       <button id="prev" title="Previous page">&larr;</button>
       <label>Page <input id="page-input" type="number" min="1" value="1"> / <span id="page-count">-</span></label>
@@ -46,37 +62,25 @@
       <aside id="toc" hidden></aside>
       <div id="canvas-wrap">
         <div id="no-book" hidden>
-          <h2>Add your copy of the book</h2>
-          <p id="no-book-intro">This project does not include the book (it is copyrighted). Tell it where your PDF is. It stays on your computer and the location is remembered.</p>
-          <label class="primary file-btn">Choose your PDF<input id="pdf-file" type="file" accept="application/pdf" hidden></label>
-          <p class="muted">Where is the PDF on this computer? Paste its location:</p>
-          <div class="pathrow"><input id="pdf-path" type="text" placeholder="~/Downloads/Build-a-large-language-model.pdf" aria-label="Path of the PDF on this computer"><button id="pdf-path-btn">Use this file</button></div>
-          <p id="pdf-path-msg" class="muted"></p>
-          <p class="muted">Or pick the file with the button above, or put it in the <code>book/</code> folder next to this project. Web links are not supported: download the PDF you own first.</p>
+          <h2>Where is your copy of the book?</h2>
+          <p id="no-book-intro">The book is copyrighted, so this project does not include it. Enter the location of your own PDF on this computer. It is read where it is (nothing is copied or uploaded), and the location is remembered, so you only do this once.</p>
+          <label for="pdf-path" class="field-label">Location of the PDF</label>
+          <div class="pathrow"><input id="pdf-path" type="text" placeholder="~/Downloads/Build-a-large-language-model.pdf" aria-label="Location of the PDF on this computer" autocomplete="off" spellcheck="false"><button id="pdf-path-btn" class="primary">Open book</button></div>
+          <p id="pdf-path-msg" class="muted" role="status"></p>
+          <ul class="hints">
+            <li>Use a path such as <code>~/Downloads/book.pdf</code> or <code>/Users/you/Documents/book.pdf</code>. On a Mac: right-click the file in Finder, hold <kbd>Option</kbd>, choose <b>Copy as Pathname</b>, then paste it here.</li>
+            <li>Only files on this computer work. Web links are not supported: download the PDF you own first.</li>
+          </ul>
+          <p class="muted">Prefer a file picker? <label class="linklike">Choose a PDF file<input id="pdf-file" type="file" accept="application/pdf" hidden></label> (this saves a copy in <code>book/</code> inside the project).</p>
           <p><button id="no-book-cancel" hidden>Keep the current book</button></p>
         </div>
         <canvas id="page-canvas"></canvas>
       </div>
     </div>
   </section>
-
-  <section id="work-panel" aria-label="Workspace">
-  <section id="learn-panel" aria-label="Run the code">
-    <p class="pane-intro"><strong>Learn.</strong> Work through the book chapter by chapter: open the author's notebooks (in your own copy), run checks, and see what passes.</p>
-    <div id="health-box">
-      <div class="row"><h2>Is my setup OK?</h2><button id="health-refresh">Re-check</button></div>
-      <div id="health"></div>
-    </div>
-    <div id="sync-box" class="card"><div class="row"><div id="sync-msg">Checking the author's repo...</div><button id="sync-btn" hidden>Update now</button></div>
-      <div class="row"><div id="outline-msg" class="muted"></div><button id="outline-btn" hidden>Refresh outline</button></div></div>
-    <div id="chapters"></div>
-    <p class="muted foot">
-      Unofficial companion, built by <strong>Ramana R. Ambore</strong>, to <em>Build a Large Language Model (From Scratch)</em> by Sebastian Raschka.
-      Code: <a href="https://github.com/rasbt/LLMs-from-scratch" target="_blank" rel="noreferrer">rasbt/LLMs-from-scratch</a> (Apache 2.0).
-      Book: <a href="https://www.manning.com/books/build-a-large-language-model-from-scratch" target="_blank" rel="noreferrer">Manning</a>.
-    </p>
-  </section>
   <section id="ask-panel" aria-label="Ask questions">
+    <div class="pane-head"><strong>Ask</strong><span class="muted">Claude answers about the code and the book</span><span class="grow"></span>
+      <button id="collapse-ask" class="pane-toggle" title="Collapse Ask (the book takes the whole window)" aria-label="Collapse Ask">&raquo;</button></div>
     <div id="ask-log" aria-live="polite">
       <div class="ask-empty" id="ask-empty">
         <h2>Ask about the book or the code</h2>
@@ -104,7 +108,7 @@
       <p class="muted ask-foot">Your question, plus any book text Claude finds or you include, goes to Claude through your own Claude Code sign-in. Claude can only read the author's code and the text index of your book, and cannot change anything.</p>
     </form>
   </section>
-  </section>
+  <button id="rail-ask" class="rail" title="Show Ask">Ask &laquo;</button>
 </main>
 
 <script type="module" src="/static/app.js"></script>

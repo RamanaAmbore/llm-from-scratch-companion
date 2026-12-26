@@ -17,22 +17,32 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid 
 code { background: #e6eeee; padding: 1px 5px; border-radius: 4px; }
 
 main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); position: relative; }
-#read-panel, #work-panel, #learn-panel { min-width: 0; min-height: 0; overflow: auto; }
-#read-panel { border-right: 1px solid var(--line); }
-body.hide-read main, body.hide-right main { grid-template-columns: minmax(0, 1fr); }
-body.hide-read #read-panel, body.hide-right #work-panel { display: none; }
-body.hide-read #work-panel, body.hide-right #read-panel { border-right: 0; }
-#work-panel { display: flex; flex-direction: column; overflow: hidden; }
-#learn-panel { flex: 1; }
-#ask-panel { display: none; flex: 1; }
-body.tab-ask #learn-panel { display: none; } body.tab-ask #ask-panel { display: flex; }
+#learn-panel, #read-panel, #ask-panel, .rail { display: none; }
+#learn-panel, #read-panel, #ask-panel { min-width: 0; min-height: 0; overflow: auto; }
 
-/* two panes, each can be hidden */
+/* Read and Code are pages; Ask sits beside both. Collapsing one side gives the other the whole window. */
+body.page-code #learn-panel { display: block; }
+body.page-read #read-panel { display: flex; }
+body.page-code #learn-panel, body.page-read #read-panel { border-right: 1px solid var(--line); }
+#ask-panel { display: flex; }
+body.collapse-left main { grid-template-columns: 40px minmax(0, 1fr); }
+body.collapse-left #learn-panel, body.collapse-left #read-panel { display: none; }
+body.collapse-left #rail-left { display: flex; }
+body.collapse-ask main { grid-template-columns: minmax(0, 1fr) 40px; }
+body.collapse-ask #ask-panel { display: none; } body.collapse-ask #rail-ask { display: flex; }
+body.collapse-ask #learn-panel, body.collapse-ask #read-panel { border-right: 0; }
+
+.rail { align-items: center; justify-content: center; border: 0; border-radius: 0; background: var(--panel); color: var(--accent);
+  writing-mode: vertical-rl; font-weight: 700; letter-spacing: .04em; cursor: pointer; }
+#rail-left { border-right: 1px solid var(--line); } #rail-ask { border-left: 1px solid var(--line); }
+.rail:hover:not(:disabled) { background: #e3f3f4; border-color: var(--line); }
 .pane-toggle { padding: 3px 10px; font-size: 16px; line-height: 1; color: var(--muted); }
 .pane-toggle:hover:not(:disabled) { color: var(--accent); }
+.pane-head { display: flex; align-items: center; gap: 10px; padding: 8px 14px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.pane-head .grow { flex: 1; }
 
 /* reader */
-#read-panel { display: flex; flex-direction: column; overflow: hidden; }
+#read-panel { flex-direction: column; overflow: hidden; }
 .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 14px; background: var(--panel); border-bottom: 1px solid var(--line); }
 .toolbar input[type=number] { width: 64px; } .toolbar input[type=search] { width: 180px; }
 input { font: inherit; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; }
@@ -158,5 +168,10 @@ a.menu { font-weight: 500; }
 /* no PDF yet: no viewer controls or pages, only the card that asks for the book */
 body.no-book #read-panel .toolbar, body.no-book #read-panel #toc, body.no-book #read-panel #page-canvas { display: none; }
 .zoom-label { min-width: 52px; padding: 5px 8px; }
-.menu.quiet { font-weight: 500; font-size: 13px; } .menu:disabled { opacity: .4; cursor: default; }
 .pane-intro { margin: 0 0 14px; color: var(--muted); font-size: 14px; }
+.pane-head.sticky { position: sticky; top: -18px; z-index: 2; margin: -18px -22px 14px; }
+#no-book .field-label { display: block; font-weight: 600; margin: 14px 0 4px; }
+#no-book .pathrow input { padding: 9px 10px; font-size: 14px; }
+#no-book .hints { margin: 8px 0 14px; padding-left: 18px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+#no-book kbd { font: inherit; font-size: 12px; padding: 0 5px; border: 1px solid var(--line); border-radius: 4px; background: #fff; }
+.linklike { color: var(--accent); text-decoration: underline; cursor: pointer; }
