@@ -53,8 +53,10 @@ input { font: inherit; padding: 4px 8px; border: 1px solid var(--line); border-r
 #toc button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 3px 8px; }
 #toc button:hover { background: #e3f3f4; }
 #toc .l1 { padding-left: 22px; } #toc .l2 { padding-left: 36px; } #toc .l0 { font-weight: 600; }
-#canvas-wrap { flex: 1; overflow-x: auto; overflow-y: scroll; padding: 8px; text-align: center; background: #e2ebeb; }
-#page-canvas { box-shadow: 0 1px 6px rgba(0,0,0,.25); background: #fff; max-width: none; }
+#canvas-wrap { flex: 1; overflow-x: auto; overflow-y: scroll; padding: 8px; background: #e2ebeb; position: relative; }
+#pages { width: max-content; min-width: 100%; }
+.pg { margin: 0 auto 10px; background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.25); overflow: hidden; }
+.pg canvas { display: block; max-width: none; }
 #no-book { max-width: 440px; margin: 60px auto; padding: 24px; background: var(--panel); border-radius: 10px; text-align: left; }
 
 /* learn */
@@ -168,7 +170,7 @@ a.menu { font-weight: 500; }
 .brand .byline { font-size: 11.5px; letter-spacing: .01em; opacity: .92; }
 
 /* no PDF yet: no viewer controls or pages, only the card that asks for the book */
-body.no-book #read-panel .toolbar, body.no-book #read-panel #toc, body.no-book #read-panel #page-canvas { display: none; }
+body.no-book #read-panel .toolbar, body.no-book #read-panel #toc, body.no-book #read-panel #pages { display: none; }
 .zoom-label { min-width: 52px; padding: 5px 8px; }
 .pane-intro { margin: 0 0 14px; color: var(--muted); font-size: 14px; }
 .pane-head.sticky { position: sticky; top: -18px; z-index: 2; margin: -18px -22px 14px; }

@@ -132,7 +132,7 @@ Web links (`https://...`) are not supported: download the PDF you own first. Not
 
 #### Reading
 
-Load your PDF to read in the browser, with a contents list taken from the PDF itself, page navigation, text search, and zoom. Pages fill the full width of the pane by default (**Fit**) and refit when you resize the window or collapse the Ask panel; **+** and **-** zoom from there, and clicking the zoom label returns to **Fit**. Your place is remembered. The Ask panel stays beside it; collapse Ask with its **»** arrow and the book takes the whole window.
+Load your PDF to read in the browser, with a contents list taken from the PDF itself, continuous scrolling (all pages in one long column, drawn as you scroll, with the page number following your position), page jumps, text search, and zoom. Pages fill the full width of the pane by default (**Fit**) and refit when you resize the window or collapse the Ask panel; **+** and **-** zoom from there, and clicking the zoom label returns to **Fit**. Your place is remembered. The Ask panel stays beside it; collapse Ask with its **»** arrow and the book takes the whole window.
 
 ![Code and Ask side by side](docs/screenshots/side-by-side.png)
 

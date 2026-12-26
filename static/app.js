@@ -86,17 +86,18 @@ const idbGet = async () => { const db = await idb(); return new Promise((res) =>
 const idbPut = async (buf) => { const db = await idb(); return new Promise((res) => { const t = db.transaction("files", "readwrite"); t.objectStore("files").put(buf, "book"); t.oncomplete = res; }); };
 
 let lastWidth = 0;
-let doc = null, pageNum = Number(localStorage.getItem("page") || 1), zoom = Number(localStorage.getItem("zoom") || 1), outline = [], rendering = false, pending = false;
+let doc = null, pageNum = Number(localStorage.getItem("page") || 1), zoom = Number(localStorage.getItem("zoom") || 1), outline = [];
 
 async function openDoc(data) {
   doc = await pdfjs.getDocument({ data }).promise;
   $("#no-book").hidden = true;
-  $("#page-canvas").hidden = false;
+  $("#pages").hidden = false;
   $("#page-count").textContent = doc.numPages;
   $("#page-input").max = doc.numPages;
   pageNum = Math.min(Math.max(1, pageNum), doc.numPages);
   await loadOutline();
-  renderPage();
+  pageEls = [];  // force a fresh column for the new book
+  renderPage(true);
 }
 
 function setNoBook(none) {
@@ -115,12 +116,12 @@ function showBookLocation(status) {
 
 function showBookCard(prefill = "", problem = "") {
   $("#no-book").hidden = false;
-  $("#page-canvas").hidden = true;
+  $("#pages").hidden = true;
   $("#pdf-path").value = prefill;
   setTimeout(() => $("#pdf-path").focus(), 0);
   $("#pdf-path-msg").textContent = problem;
   $("#no-book-cancel").hidden = !doc;
-  if (doc) $("#no-book-cancel").onclick = () => { $("#no-book").hidden = true; $("#page-canvas").hidden = false; };
+  if (doc) $("#no-book-cancel").onclick = () => { $("#no-book").hidden = true; $("#pages").hidden = false; };
 }
 
 async function loadBook() {
@@ -150,7 +151,7 @@ $("#pdf-file").addEventListener("change", async (e) => {
   await idbPut(buf.slice(0));
   try { await fetch("/api/book/upload", { method: "POST", headers: { "Content-Type": "application/pdf" }, body: buf }); pollIndex(); } catch { /* the viewer still works without the index */ }
   pageNum = 1;
-  $("#no-book").hidden = true; $("#page-canvas").hidden = false;
+  $("#no-book").hidden = true; $("#pages").hidden = false;
   setNoBook(false); showBook();
   openDoc(buf);
   api("/api/book/status").then(showBookLocation).catch(() => {});
@@ -163,7 +164,7 @@ $("#pdf-path-btn").addEventListener("click", async () => {
   try {
     await api("/api/book/path", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: $("#pdf-path").value }) });
     msg.textContent = "";
-    $("#no-book").hidden = true; $("#page-canvas").hidden = false;
+    $("#no-book").hidden = true; $("#pages").hidden = false;
     setNoBook(false); showBook();
     pageNum = 1;
     const status = await api("/api/book/status");
@@ -174,38 +175,94 @@ $("#pdf-path-btn").addEventListener("click", async () => {
   } catch (e) { msg.textContent = e.message; }
 });
 
-async function renderPage() {
-  if (!doc) return;
-  if (rendering) { pending = true; return; }
-  rendering = true;
-  const page = await doc.getPage(pageNum);
+// Continuous scroll: every page is a box of the right size in one long column. Only pages near the viewport are
+// drawn (and far ones are released), so a 500-page book stays light.
+let pageEls = [], fitScale = 1, buildGen = 0, building = false, rebuildAgain = false, scrollTick = 0;
+const wrapEl = $("#canvas-wrap");
+
+async function drawPage(n, gen) {
+  const box = pageEls[n - 1];
+  if (!box || box.dataset.drawn || gen !== buildGen) return;
+  box.dataset.drawn = "1";
+  const page = await doc.getPage(n);
+  if (gen !== buildGen || !box.isConnected) return;
   const dpr = window.devicePixelRatio || 1;
-  // fit the page to the full width of the pane, then apply the learner's zoom on top
-  const avail = Math.max(200, $("#canvas-wrap").clientWidth - 16);
-  const scale = (avail / page.getViewport({ scale: 1 }).width) * zoom;
-  lastWidth = $("#canvas-wrap").clientWidth;
-  const vp = page.getViewport({ scale: scale * dpr });
-  const c = $("#page-canvas");
+  const vp = page.getViewport({ scale: fitScale * dpr });
+  const c = document.createElement("canvas");
   c.width = vp.width; c.height = vp.height;
   c.style.width = vp.width / dpr + "px"; c.style.height = vp.height / dpr + "px";
   await page.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
+  if (gen !== buildGen || !box.isConnected || !box.dataset.drawn) { c.width = 0; return; }
+  box.replaceChildren(c);
+}
+function releasePage(box) { if (box.dataset.drawn) { delete box.dataset.drawn; box.replaceChildren(); } }
+
+const pageObserver = new IntersectionObserver((entries) => {
+  for (const e of entries) {
+    const n = Number(e.target.dataset.n);
+    if (e.isIntersecting) drawPage(n, buildGen); else releasePage(e.target);
+  }
+}, { root: wrapEl, rootMargin: "120% 0px" });
+
+function showCurrent() {
   $("#page-input").value = pageNum;
   if (!askRangeManual) { $("#ask-from").value = pageNum; $("#ask-to").value = pageNum; }
   $("#zoom-label").textContent = zoom === 1 ? "Fit" : Math.round(zoom * 100) + "%";
   localStorage.setItem("page", pageNum); localStorage.setItem("zoom", zoom);
-  $("#canvas-wrap").scrollTop = 0;
-  rendering = false;
-  if (pending) { pending = false; renderPage(); }
 }
-const goto = (n) => { if (!doc) return; pageNum = Math.min(Math.max(1, n), doc.numPages); renderPage(); };
+const scrollToPage = (n) => { const box = pageEls[n - 1]; if (box) wrapEl.scrollTop = box.offsetTop - 8; };
+
+// Build (or rebuild) the column. Called on open, zoom, and when the pane width changes.
+async function renderPage(force = false) {
+  if (!doc || !wrapEl.clientWidth) return;
+  if (!force && pageEls.length === doc.numPages && Math.abs(wrapEl.clientWidth - lastWidth) <= 2) return;
+  if (building) { rebuildAgain = true; return; }
+  building = true;
+  try {
+    const keep = pageNum;
+    const first = await doc.getPage(1);
+    const v1 = first.getViewport({ scale: 1 });
+    lastWidth = wrapEl.clientWidth;
+    fitScale = (Math.max(200, lastWidth - 16) / v1.width) * zoom;
+    buildGen++;
+    pageObserver.disconnect();
+    const host = $("#pages"), frag = document.createDocumentFragment();
+    pageEls = [];
+    for (let n = 1; n <= doc.numPages; n++) {
+      const box = el("div", { class: "pg", "data-n": n });
+      box.style.width = v1.width * fitScale + "px"; box.style.height = v1.height * fitScale + "px";
+      pageEls.push(box); frag.append(box);
+    }
+    host.replaceChildren(frag);
+    pageNum = keep; showCurrent(); scrollToPage(keep);
+    pageEls.forEach((b) => pageObserver.observe(b));
+  } finally {
+    building = false;
+    if (rebuildAgain) { rebuildAgain = false; renderPage(true); }
+  }
+}
+
+// The page number follows the scroll position: the page under the top quarter of the pane.
+wrapEl.addEventListener("scroll", () => {
+  if (scrollTick || !pageEls.length) return;
+  scrollTick = requestAnimationFrame(() => {
+    scrollTick = 0;
+    const line = wrapEl.scrollTop + wrapEl.clientHeight * 0.25;
+    let lo = 0, hi = pageEls.length - 1;
+    while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (pageEls[mid].offsetTop <= line) lo = mid; else hi = mid - 1; }
+    if (lo + 1 !== pageNum) { pageNum = lo + 1; showCurrent(); }
+  });
+}, { passive: true });
+
+const goto = (n) => { if (!doc) return; pageNum = Math.min(Math.max(1, n), doc.numPages); showCurrent(); scrollToPage(pageNum); };
 
 $("#prev").onclick = () => goto(pageNum - 1);
 $("#next").onclick = () => goto(pageNum + 1);
 $("#page-input").onchange = (e) => goto(Number(e.target.value));
-$("#zoom-in").onclick = () => { zoom = Math.min(3, Math.round((zoom + 0.15) * 100) / 100); renderPage(); };
-$("#zoom-out").onclick = () => { zoom = Math.max(0.5, Math.round((zoom - 0.15) * 100) / 100); renderPage(); };
-$("#zoom-label").onclick = () => { zoom = 1; renderPage(); };  // back to full width
-new ResizeObserver(() => { if (doc && Math.abs($("#canvas-wrap").clientWidth - lastWidth) > 2) renderPage(); }).observe($("#canvas-wrap"));
+$("#zoom-in").onclick = () => { zoom = Math.min(3, Math.round((zoom + 0.15) * 100) / 100); renderPage(true); };
+$("#zoom-out").onclick = () => { zoom = Math.max(0.5, Math.round((zoom - 0.15) * 100) / 100); renderPage(true); };
+$("#zoom-label").onclick = () => { zoom = 1; renderPage(true); };  // back to full width
+new ResizeObserver(() => renderPage()).observe(wrapEl);
 $("#toc-btn").onclick = () => { $("#toc").hidden = !$("#toc").hidden; };
 document.addEventListener("keydown", (e) => {
   if (["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName) || layout.page !== "read" || layout.collapseLeft || e.target.closest("#ask-panel")) return;
