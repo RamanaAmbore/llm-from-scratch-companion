@@ -97,6 +97,8 @@ You can open the page again any time (**Setup** in the menu bar) and change your
 
 **The header.** Click the title for a short description of what the tool is, or the author's name (Ramana R. Ambore) for a short bio with a link to ramanaambore.me. Both open as popups on every page, and the byline also links to this companion's repository.
 
+**Screen sizes.** The layout adapts from small laptops (about 1024 px wide) to large monitors. On wide screens the interface text scales up (12% from 1800 px, 30% from 2300 px; the PDF keeps its own zoom), and on small or short screens the header and panels get tighter. Nothing scrolls sideways at any size.
+
 **Showing one side or both.** There are no side bars. Two arrows in the menu bar are always there. From the two-side view, **«** hides the left side (Ask fills the window) and **»** hides Ask (the book or code fills the window); from a one-side view the opposite arrow brings the second side back, and the arrow with nothing left to do is dimmed. Dragging the divider to either edge does the same. One side always stays open, and your choice is remembered. **Setup** (right of the menu) reopens the setup form. On a first visit with no PDF the dashboard opens on **Code**.
 
 ### Code
