@@ -58,7 +58,12 @@ async def local_only(request: Request, call_next):
     # Blocks DNS-rebinding style requests: only our own host name is accepted.
     if request.headers.get("host", "") not in {f"{HOST}:{PORT}", f"localhost:{PORT}"}:
         return JSONResponse({"detail": "forbidden host"}, status_code=403)
-    return await call_next(request)
+    response = await call_next(request)
+    if request.url.path.startswith("/static/") or request.url.path in {"/", "/setup"}:
+        # Always re-check with the server (cheap: the file's ETag), so a restyled page
+        # shows up on the next reload instead of an old cached stylesheet.
+        response.headers["Cache-Control"] = "no-cache"
+    return response
 
 
 # ---------------------------------------------------------------- health

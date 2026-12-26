@@ -358,3 +358,7 @@ body.page-code #rail-left:hover:not(:disabled) { background: #e8d8a8; }
 #rail-ask { background: #dcd8f3; }
 .menu[data-page="code"][aria-selected="true"] { color: #8a5a00; border-bottom-color: #c98a0b; }
 #toc, .toolbar { background: #f1f8f8; }
+
+/* byline slightly smaller */
+.brand .byline { font-size: 13.5px; }
+@media (max-width: 900px) { .brand .byline { font-size: 12.5px; } }

@@ -495,3 +495,11 @@ def test_using_a_local_folder_links_it_and_deletes_nothing(tmp_path, monkeypatch
     assert len(asides) == 1 and (asides[0] / "old.txt").exists()                 # the old clone was moved, not deleted
     server._use_local_folder(mine.resolve())                                    # running it again changes nothing
     assert code.is_symlink() and len(list((tmp_path / "proj").glob("LLMs-from-scratch.previous-*"))) == 1
+
+
+def test_pages_and_static_files_are_revalidated():
+    from fastapi.testclient import TestClient
+    client = TestClient(server.app, base_url=f"http://{server.HOST}:{server.PORT}")
+    # a restyled page must show up on reload, not stay stale in the browser cache
+    for path in ("/static/app.css", "/", "/setup"):
+        assert client.get(path).headers.get("cache-control") == "no-cache"
