@@ -341,3 +341,20 @@ fieldset { border-radius: var(--radius); box-shadow: var(--shadow-sm); margin-bo
 .menu { padding: 8px 16px 6px; }
 header.site-head { padding: 10px 22px; }
 .about-dialog, #src-dialog { border-radius: 12px; }
+
+/* three distinct sides: Read = teal, Code = sand/gold, Ask = indigo (stronger tints so the difference is easy to see) */
+#read-panel { background: #e4f1f2; }
+#read-panel .pane-head { background: #cfe7e9; box-shadow: inset 0 3px 0 #0b7480; }
+#read-panel .pane-head strong { color: #075d68; }
+#learn-panel { background: #f8f1df; }
+#learn-panel .pane-head { background: #f0e4c2; border-bottom-color: #dcc98f; box-shadow: inset 0 3px 0 #c98a0b; }
+#learn-panel .pane-head strong { color: #8a5a00; }
+#ask-panel { background: #eceaf9; }
+#ask-panel .pane-head { background: #dcd8f3; box-shadow: inset 0 3px 0 #5b4bb5; }
+body.page-read #rail-left { background: #cfe7e9; color: #075d68; }
+body.page-code #rail-left { background: #f0e4c2; color: #8a5a00; border-right-color: #dcc98f; }
+body.page-read #rail-left:hover:not(:disabled) { background: #bddde0; }
+body.page-code #rail-left:hover:not(:disabled) { background: #e8d8a8; }
+#rail-ask { background: #dcd8f3; }
+.menu[data-page="code"][aria-selected="true"] { color: #8a5a00; border-bottom-color: #c98a0b; }
+#toc, .toolbar { background: #f1f8f8; }
