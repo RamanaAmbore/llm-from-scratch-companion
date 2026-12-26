@@ -251,3 +251,9 @@ header.site-head a.gear[hidden] { display: none; }
 .brand .byline a.gh-link { color: #bfe6ff; font-weight: 600; border-bottom: 1px dotted rgba(191,230,255,.75); }
 .brand .byline a.gh-link:hover { color: #fff; border-bottom-style: solid; }
 .brand .byline { text-shadow: 0 1px 2px rgba(0,0,0,.28); }
+
+/* the vertical Read / Ask rails each get their own subtle background */
+#rail-left { background: #e6f2f3; color: #0f6b73; }
+#rail-left:hover:not(:disabled) { background: #d5eaec; }
+#rail-ask { background: #f6efdf; color: #8a5a00; }
+#rail-ask:hover:not(:disabled) { background: #efe4c8; }
