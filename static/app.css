@@ -411,3 +411,9 @@ body.collapse-left #collapse-left, body.collapse-ask #collapse-ask { display: no
 .menubar { border-bottom: 1px solid #b9cdd1; box-shadow: 0 2px 5px -1px rgba(16,42,48,.20); }
 /* « and » never move: when their side is collapsed they stay in place, just not shown */
 body.collapse-left #collapse-left, body.collapse-ask #collapse-ask { display: inline-block; visibility: hidden; }
+
+/* the book fills its container: no gap around the pages, just a thin line between them */
+#canvas-wrap { padding: 0; }
+#pages { min-width: 100%; }
+.pg { margin: 0 auto 4px; box-shadow: none; }
+.reader { gap: 0; }

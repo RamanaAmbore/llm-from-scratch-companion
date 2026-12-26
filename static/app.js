@@ -234,7 +234,7 @@ function showCurrent() {
 let saveTimer = 0;
 const savePosition = () => { if (doc) fetch("/api/book/position", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ page: pageNum, zoom }) }).catch(() => {}); };
 addEventListener("pagehide", () => { if (doc) navigator.sendBeacon("/api/book/position", new Blob([JSON.stringify({ page: pageNum, zoom })], { type: "application/json" })); });
-const scrollToPage = (n) => { const box = pageEls[n - 1]; if (box) wrapEl.scrollTop = box.offsetTop - 8; };
+const scrollToPage = (n) => { const box = pageEls[n - 1]; if (box) wrapEl.scrollTop = box.offsetTop; };
 
 // Build (or rebuild) the column. Called on open, zoom, and when the pane width changes.
 async function renderPage(force = false) {
@@ -247,7 +247,7 @@ async function renderPage(force = false) {
     const first = await doc.getPage(1);
     const v1 = first.getViewport({ scale: 1 });
     lastWidth = wrapEl.clientWidth;
-    fitScale = (Math.max(200, lastWidth - 16) / v1.width) * zoom;
+    fitScale = (Math.max(200, lastWidth) / v1.width) * zoom;
     buildGen++;
     const host = $("#pages"), frag = document.createDocumentFragment();
     pageEls = [];
