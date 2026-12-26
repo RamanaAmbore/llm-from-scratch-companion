@@ -97,7 +97,7 @@ You can open the page again any time (**Setup** in the menu bar) and change your
 
 **The header.** Click the title for a short description of what the tool is, or the author's name (Ramana R. Ambore) for a short bio with a link to ramanaambore.me. Both open as popups on every page, and the byline also links to this companion's repository.
 
-**Showing one side or both.** There are no side bars. Two arrows in the menu bar are always there. From the two-side view, **«** hides the left side (Ask fills the window) and **»** hides Ask (the book or code fills the window); from a one-side view the opposite arrow brings the second side back, and the arrow with nothing left to do is dimmed. Dragging the divider to either edge does the same. One side always stays open. **Setup** (right of the menu) reopens the setup form. On a first visit with no PDF the dashboard opens on **Code**.
+**Showing one side or both.** There are no side bars. Two arrows in the menu bar are always there. From the two-side view, **«** hides the left side (Ask fills the window) and **»** hides Ask (the book or code fills the window); from a one-side view the opposite arrow brings the second side back, and the arrow with nothing left to do is dimmed. Dragging the divider to either edge does the same. One side always stays open, and your choice is remembered. **Setup** (right of the menu) reopens the setup form. On a first visit with no PDF the dashboard opens on **Code**.
 
 ### Code
 
@@ -130,11 +130,11 @@ The book is copyrighted and is not included, so until you add it the **Read** pa
 - **Give its location** (recommended): type or paste the file's path on this computer, for example `~/Downloads/Build-a-large-language-model.pdf` (a `file://` link also works), and press **Open book**. The dashboard **remembers the location** and reads the file where it is, with no copy. The Read page shows the location with a **Change** link, and if the file moves it asks for the new location.
 - **Drop it in the folder**: put the PDF in `book/` next to this project and reload.
 
-Web links (`https://...`) are not supported: download the PDF you own first. Nothing is uploaded anywhere: the file stays on your computer. To use a different book, press **Change** and add it the same way.
+Web links (`https://...`) are not supported: download the PDF you own first. Nothing is uploaded anywhere: the file stays on your computer. To use a different book, click the book's file name in the menu bar (it opens the same location field) and add it the same way.
 
 #### Reading
 
-Load your PDF to read in the browser, with a contents list taken from the PDF itself, continuous scrolling (all pages in one long column, drawn as you scroll, with the page number following your position), page jumps, text search, and zoom. Pages fill the full width of the pane by default (**Fit**) and refit when you resize the window or collapse the Ask panel; **+** and **-** zoom from there, and clicking the zoom label returns to **Fit**. Your place (page and zoom) is remembered by the dashboard itself, per book, so reopening it, even from another browser, resumes where you stopped. The Ask panel stays beside it; collapse Ask with its **»** arrow and the book takes the whole window.
+Load your PDF to read in the browser. Its controls (Contents, page, zoom, search and the file name) sit in the menu bar while Read is active and are hidden on Code. You get a contents list taken from the PDF itself, continuous scrolling (all pages in one long column, drawn as you scroll, with the page number following your position), page jumps, text search, and zoom. Pages fill the full width of the pane by default (**Fit**) and refit when you resize the window or hide the Ask panel; **+** and **-** zoom from there, and clicking the zoom label returns to **Fit**. Your place (page and zoom) is remembered by the dashboard itself, per book, so reopening it, even from another browser, resumes where you stopped. The Ask panel stays beside it; hide Ask with the **»** arrow and the book takes the whole window.
 
 ![Code and Ask side by side](docs/screenshots/side-by-side.png)
 
