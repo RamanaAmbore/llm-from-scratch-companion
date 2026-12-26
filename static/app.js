@@ -89,7 +89,9 @@ let lastWidth = 0;
 let doc = null, pageNum = Number(localStorage.getItem("page") || 1), zoom = Number(localStorage.getItem("zoom") || 1), outline = [];
 
 async function openDoc(data) {
-  doc = await pdfjs.getDocument({ data }).promise;
+  // decoders, fonts and colour profiles pdf.js needs for some images and fonts (bundled, so nothing is fetched from the web)
+  const V = "/static/vendor/pdfjs/";
+  doc = await pdfjs.getDocument({ data, wasmUrl: V + "wasm/", iccUrl: V + "iccs/", standardFontDataUrl: V + "standard_fonts/", cMapUrl: V + "cmaps/", cMapPacked: true }).promise;
   $("#no-book").hidden = true;
   $("#pages").hidden = false;
   $("#page-count").textContent = doc.numPages;
@@ -185,25 +187,40 @@ async function drawPage(n, gen) {
   const box = pageEls[n - 1];
   if (!box || box.dataset.drawn || gen !== buildGen) return;
   box.dataset.drawn = "1";
-  const page = await doc.getPage(n);
-  if (gen !== buildGen || !box.isConnected) return;
-  const dpr = window.devicePixelRatio || 1;
-  const vp = page.getViewport({ scale: fitScale * dpr });
-  const c = document.createElement("canvas");
-  c.width = vp.width; c.height = vp.height;
-  c.style.width = vp.width / dpr + "px"; c.style.height = vp.height / dpr + "px";
-  await page.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
-  if (gen !== buildGen || !box.isConnected || !box.dataset.drawn) { c.width = 0; return; }
-  box.replaceChildren(c);
+  try {
+    const page = await doc.getPage(n);
+    if (gen !== buildGen || !box.isConnected) return;
+    const dpr = window.devicePixelRatio || 1;
+    const vp = page.getViewport({ scale: fitScale * dpr });
+    const c = document.createElement("canvas");
+    c.width = vp.width; c.height = vp.height;
+    c.style.width = vp.width / dpr + "px"; c.style.height = vp.height / dpr + "px";
+    await page.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
+    if (gen !== buildGen || !box.isConnected || !box.dataset.drawn) { c.width = 0; return; }
+    box.replaceChildren(c);
+  } catch (e) {
+    if (gen === buildGen) delete box.dataset.drawn;  // let the next scroll try this page again instead of leaving it blank
+  }
 }
 function releasePage(box) { if (box.dataset.drawn) { delete box.dataset.drawn; box.replaceChildren(); } }
 
-const pageObserver = new IntersectionObserver((entries) => {
-  for (const e of entries) {
-    const n = Number(e.target.dataset.n);
-    if (e.isIntersecting) drawPage(n, buildGen); else releasePage(e.target);
-  }
-}, { root: wrapEl, rootMargin: "120% 0px" });
+// Which pages to keep drawn is decided from the scroll position itself (not from IntersectionObserver, which Safari
+// reports late while scrolling): everything within about a screen and a half of the viewport.
+function firstAtOrAfter(y) {
+  let lo = 0, hi = pageEls.length - 1;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (pageEls[mid].offsetTop + pageEls[mid].offsetHeight >= y) hi = mid; else lo = mid + 1; }
+  return lo;
+}
+function drawVisible() {
+  if (!pageEls.length) return;
+  const h = wrapEl.clientHeight, top = wrapEl.scrollTop;
+  const from = firstAtOrAfter(top - h * 1.5), to = Math.min(pageEls.length - 1, firstAtOrAfter(top + h * 2.5));
+  const near = firstAtOrAfter(top), nearEnd = firstAtOrAfter(top + h);
+  for (let i = near; i <= nearEnd; i++) drawPage(i + 1, buildGen);      // what you can see first
+  for (let i = from; i <= to; i++) drawPage(i + 1, buildGen);           // then the pages around it
+  const keepFrom = firstAtOrAfter(top - h * 3), keepTo = Math.min(pageEls.length - 1, firstAtOrAfter(top + h * 4));
+  for (let i = 0; i < pageEls.length; i++) if ((i < keepFrom || i > keepTo) && pageEls[i].dataset.drawn) releasePage(pageEls[i]);
+}
 
 function showCurrent() {
   $("#page-input").value = pageNum;
@@ -231,7 +248,6 @@ async function renderPage(force = false) {
     lastWidth = wrapEl.clientWidth;
     fitScale = (Math.max(200, lastWidth - 16) / v1.width) * zoom;
     buildGen++;
-    pageObserver.disconnect();
     const host = $("#pages"), frag = document.createDocumentFragment();
     pageEls = [];
     for (let n = 1; n <= doc.numPages; n++) {
@@ -241,7 +257,7 @@ async function renderPage(force = false) {
     }
     host.replaceChildren(frag);
     pageNum = keep; showCurrent(); scrollToPage(keep);
-    pageEls.forEach((b) => pageObserver.observe(b));
+    drawVisible();
   } finally {
     building = false;
     if (rebuildAgain) { rebuildAgain = false; renderPage(true); }
@@ -257,10 +273,11 @@ wrapEl.addEventListener("scroll", () => {
     let lo = 0, hi = pageEls.length - 1;
     while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (pageEls[mid].offsetTop <= line) lo = mid; else hi = mid - 1; }
     if (lo + 1 !== pageNum) { pageNum = lo + 1; showCurrent(); }
+    drawVisible();
   });
 }, { passive: true });
 
-const goto = (n) => { if (!doc) return; pageNum = Math.min(Math.max(1, n), doc.numPages); showCurrent(); scrollToPage(pageNum); };
+const goto = (n) => { if (!doc) return; pageNum = Math.min(Math.max(1, n), doc.numPages); showCurrent(); scrollToPage(pageNum); drawVisible(); };
 
 $("#prev").onclick = () => goto(pageNum - 1);
 $("#next").onclick = () => goto(pageNum + 1);

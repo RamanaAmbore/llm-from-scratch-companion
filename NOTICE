@@ -17,7 +17,7 @@ Credits
   opens a PDF that the learner owns and supplies. The book is copyrighted by
   Manning Publications Co. and the author.
 - Bundled front-end libraries, each with its license file in static/vendor/:
-    Mozilla pdf.js (Apache License 2.0) for the PDF viewer,
+    Mozilla pdf.js (Apache License 2.0) for the PDF viewer, with its image decoders, fonts and colour profiles (static/vendor/pdfjs/wasm, standard_fonts, cmaps, iccs; their licenses sit beside them),
     marked (MIT) to render Markdown answers,
     DOMPurify (Apache License 2.0 / MPL 2.0) to sanitise rendered answers.
 - Python libraries installed at setup time (not bundled): FastAPI, uvicorn, pypdf, and the libraries
