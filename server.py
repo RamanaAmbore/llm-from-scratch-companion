@@ -37,7 +37,14 @@ MY_WORK = ROOT / "my-work"
 CONFIG = ROOT / "config.json"
 OUTLINE_FILE = ROOT / "CODE_OUTLINE.md"
 UPSTREAM_URL = "https://github.com/rasbt/LLMs-from-scratch.git"
-HOST, PORT = "127.0.0.1", 8765
+APP_ID = "llm-from-scratch-companion"
+HOST = "127.0.0.1"
+try:
+    PORT = int(os.environ.get("LLM_COMPANION_PORT", "8765"))
+except ValueError:
+    PORT = 8765
+if not 1024 <= PORT <= 65535:
+    PORT = 8765
 
 CFG = json.loads((ROOT / "chapters.json").read_text())
 CHAPTERS = {c["id"]: c for c in CFG["chapters"]}
@@ -308,6 +315,31 @@ def validate_setup(body):
 SETUP = {"state": "idle", "steps": [], "log": "", "error": None}
 
 
+def _run_retry(cmd, tries=2, pause=3):
+    """Run a network or install command, retrying once: most failures there are temporary."""
+    rc = 1
+    for attempt in range(tries):
+        rc = _run_logged(cmd)
+        if rc == 0:
+            return 0
+        if attempt + 1 < tries:
+            SETUP["log"] += f"Failed (exit {rc}). Trying once more...\n"
+            time.sleep(pause)
+    return rc
+
+
+def _heal_clone():
+    """Move aside a half-finished or damaged clone so a clean one can be made. Nothing is deleted."""
+    if not CODE.exists() or not any(CODE.iterdir()):
+        return
+    ok = (CODE / ".git").exists() and subprocess.run(["git", "-C", str(CODE), "rev-parse", "HEAD"],
+                                                     capture_output=True).returncode == 0
+    if not ok:
+        aside = CODE.with_name(f"{CODE.name}.damaged-{datetime.now().strftime('%Y%m%d-%H%M%S')}")
+        CODE.rename(aside)
+        SETUP["log"] += f"The author's code folder was incomplete. Moved it to {aside.name} and starting fresh.\n"
+
+
 def _run_logged(cmd, cwd=ROOT):
     SETUP["log"] += "$ " + " ".join(str(c) for c in cmd) + "\n"
     proc = subprocess.Popen([str(c) for c in cmd], cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
@@ -325,10 +357,11 @@ def _setup_worker(cfg):
     try:
         # 1. the author's code
         step(0, "running")
+        _heal_clone()
         if (CODE / ".git").exists():
-            rc = _run_logged(["git", "-C", CODE, "fetch", "--quiet", "origin", "main"])
+            rc = _run_retry(["git", "-C", CODE, "fetch", "--quiet", "origin", "main"])
         else:
-            rc = _run_logged(["git", "clone", UPSTREAM_URL, CODE])
+            rc = _run_retry(["git", "clone", UPSTREAM_URL, CODE])
         if rc:
             raise RuntimeError("Could not download the author's code. Check your internet connection and try again.")
         verified = (ROOT / "UPSTREAM_VERIFIED").read_text().strip() if (ROOT / "UPSTREAM_VERIFIED").exists() else ""
@@ -349,15 +382,19 @@ def _setup_worker(cfg):
         RUNS.mkdir(exist_ok=True)
         reqfile = RUNS / "requirements-selected.txt"
         reqfile.write_text("\n".join(requirements_for(cfg)) + "\n")
-        if _run_logged([uv, "pip", "install", "--python", sys.executable, "-r", reqfile, "-r", ROOT / "requirements-dashboard.txt"]) \
-                or _run_logged([uv, "pip", "install", "--python", sys.executable, "-e", CODE]):
+        if _run_retry([uv, "pip", "install", "--python", sys.executable, "-r", reqfile, "-r", ROOT / "requirements-dashboard.txt"]) \
+                or _run_retry([uv, "pip", "install", "--python", sys.executable, "-e", CODE]):
             raise RuntimeError("Installing the libraries failed. The log below shows why.")
         step(1, "done")
 
         # 3. check
         step(2, "running")
-        if _run_logged([sys.executable, "-m", "pytest", "tests", "-q", "-p", "no:cacheprovider"]):
-            raise RuntimeError("The install finished but the self-check failed. The log below shows why.")
+        check = [sys.executable, "-m", "pytest", "tests", "-q", "-p", "no:cacheprovider"]
+        if _run_logged(check):
+            SETUP["log"] += "The self-check failed. Reinstalling the author's package and checking once more...\n"
+            _run_logged([uv, "pip", "install", "--python", sys.executable, "--reinstall", "-e", CODE])
+            if _run_logged(check):
+                raise RuntimeError("The install finished but the self-check failed. The log below shows why.")
         step(2, "done")
 
         CONFIG.write_text(json.dumps(cfg, indent=2))
@@ -793,6 +830,94 @@ def _free_port():
         return s.getsockname()[1]
 
 
+@app.get("/api/whoami")
+def whoami():
+    """Lets a new start recognise a previous dashboard of this project (and only that) on the port."""
+    return {"app": APP_ID, "pid": os.getpid(), "root": str(ROOT)}
+
+
+# ---------------------------------------------------------------- start-up self-healing
+def _port_in_use(port=None):
+    s = socket.socket()
+    s.settimeout(0.5)
+    try:
+        return s.connect_ex((HOST, port or PORT)) == 0
+    finally:
+        s.close()
+
+
+def _pid_command(pid):
+    """The command line of a live process, or '' if it is gone (a zombie counts as gone)."""
+    r = subprocess.run(["ps", "-p", str(pid), "-o", "stat=,command="], capture_output=True, text=True)
+    stat, _, cmd = r.stdout.strip().partition(" ")
+    return "" if not stat or stat.startswith("Z") else cmd.strip()
+
+
+def _stop_pid(pid, wait=8.0):
+    """SIGTERM, then SIGKILL if it does not exit. Returns True when the process is gone."""
+    try:
+        os.kill(pid, 15)
+    except ProcessLookupError:
+        return True
+    end = time.time() + wait
+    while time.time() < end:
+        if not _pid_command(pid):
+            return True
+        time.sleep(0.2)
+    try:
+        os.kill(pid, 9)
+    except ProcessLookupError:
+        return True
+    time.sleep(0.5)
+    return not _pid_command(pid)
+
+
+def _previous_dashboard():
+    """The pid of an earlier dashboard of this project holding the port, or None for anything else."""
+    import urllib.request
+    try:
+        with urllib.request.urlopen(f"http://{HOST}:{PORT}/api/whoami", timeout=2) as r:
+            who = json.loads(r.read())
+    except Exception:
+        return None
+    pid = who.get("pid") if isinstance(who, dict) else None
+    if who.get("app") != APP_ID or not isinstance(pid, int) or pid == os.getpid():
+        return None
+    return pid if "server.py" in _pid_command(pid) else None
+
+
+def preflight():
+    """Clear leftovers of an earlier run. Stops only this project's own processes, never an unknown one.
+    Returns False (with a plain explanation) when the port belongs to some other program."""
+    pidfile = RUNS / "jupyter.pid"
+    try:
+        old = int(pidfile.read_text())
+        cmd = _pid_command(old)
+        if "jupyterlab" in cmd and str(ROOT) in cmd:
+            print(f"Stopping a leftover notebook server (pid {old}).")
+            _stop_pid(old)
+        pidfile.unlink(missing_ok=True)
+    except (OSError, ValueError):
+        pass
+    if not _port_in_use():
+        return True
+    pid = _previous_dashboard()
+    if pid is None:
+        print(f"Port {PORT} is used by another program, so the dashboard cannot start there.\n"
+              f"Close that program, or use another port:  LLM_COMPANION_PORT={PORT + 1} ./start.sh")
+        return False
+    print(f"The dashboard is already running (pid {pid}). Stopping it and starting a fresh one.")
+    if not _stop_pid(pid):
+        print(f"Could not stop pid {pid}. Close it yourself and try again.")
+        return False
+    for _ in range(40):
+        if not _port_in_use():
+            return True
+        time.sleep(0.25)
+    print(f"Port {PORT} is still busy after stopping the old dashboard.")
+    return False
+
+
 def _ensure_jupyter():
     p = _jupyter.get("proc")
     if p and p.poll() is None:
@@ -805,6 +930,7 @@ def _ensure_jupyter():
          f"--IdentityProvider.token={token}", f"--ServerApp.root_dir={ROOT}"],
         cwd=ROOT, stdout=log, stderr=subprocess.STDOUT)
     _jupyter.update(proc=proc, port=port, token=token)
+    (RUNS / "jupyter.pid").write_text(str(proc.pid))
     for _ in range(60):
         try:
             socket.create_connection((HOST, port), timeout=0.5).close()
@@ -819,6 +945,7 @@ def _stop_jupyter():
     p = _jupyter.get("proc")
     if p and p.poll() is None:
         p.terminate()
+    (RUNS / "jupyter.pid").unlink(missing_ok=True)
 
 
 def _chapter_dir(chapter):
@@ -897,5 +1024,7 @@ if __name__ == "__main__":
         refresh_code_outline()
         print(f"Wrote {OUTLINE_FILE.name} from the author's code at {_head_short()}")
         raise SystemExit(0)
-    print(f"Dashboard: http://{HOST}:{PORT}  (Ctrl+C to stop)")
+    if not preflight():
+        raise SystemExit(2)  # 2 = a person must act; start.sh does not retry
+    print(f"\n  Dashboard is running.  Open it here:  http://{HOST}:{PORT}\n  (Ctrl+C to stop)\n", flush=True)
     uvicorn.run(app, host=HOST, port=PORT, log_level="warning")

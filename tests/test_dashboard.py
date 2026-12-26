@@ -175,3 +175,80 @@ def test_requirements_txt_lists_everything():
     for src in sources:
         missing = names(src) - allnames
         assert not missing, f"requirements.txt is missing {sorted(missing)} from {src.name}"
+
+
+# ---- self-healing start-up -------------------------------------------------------------------
+import socket as _socket  # noqa: E402
+import subprocess as _sp  # noqa: E402
+import sys as _sys  # noqa: E402
+import threading as _th  # noqa: E402
+from http.server import BaseHTTPRequestHandler, HTTPServer  # noqa: E402
+
+
+def _listener(handler=None):
+    """A throwaway local server standing in for 'some other program' on a port."""
+    h = handler or type("H", (BaseHTTPRequestHandler,), {"do_GET": lambda s: (s.send_response(200), s.end_headers(), s.wfile.write(b"hi")),
+                                                         "log_message": lambda *a: None})
+    srv = HTTPServer((server.HOST, 0), h)
+    _th.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv
+
+
+def test_whoami_identifies_this_project(client_fixture=None):
+    who = server.whoami()
+    assert who["app"] == server.APP_ID and who["pid"] > 0
+
+
+def test_preflight_never_touches_an_unknown_program(monkeypatch, capsys):
+    other = _listener()
+    try:
+        monkeypatch.setattr(server, "PORT", other.server_address[1])
+        assert server.preflight() is False
+        assert "used by another program" in capsys.readouterr().out
+        assert _socket.create_connection((server.HOST, other.server_address[1]), timeout=1)  # still alive
+    finally:
+        other.shutdown()
+
+
+def test_previous_dashboard_needs_matching_identity_and_command(monkeypatch):
+    victim = _sp.Popen([_sys.executable, "-c", "import time; time.sleep(60)", "server.py"])
+    try:
+        body = json.dumps({"app": server.APP_ID, "pid": victim.pid}).encode()
+        H = type("H", (BaseHTTPRequestHandler,), {
+            "do_GET": lambda s: (s.send_response(200), s.send_header("Content-Type", "application/json"), s.end_headers(), s.wfile.write(body)),
+            "log_message": lambda *a: None})
+        fake = _listener(H)
+        monkeypatch.setattr(server, "PORT", fake.server_address[1])
+        assert server._previous_dashboard() == victim.pid          # right app id and a server.py command line
+        monkeypatch.setattr(server, "APP_ID", "something-else")
+        assert server._previous_dashboard() is None                 # a different app is never touched
+        fake.shutdown()
+    finally:
+        victim.kill()
+
+
+def test_stop_pid_ends_a_process():
+    p = _sp.Popen([_sys.executable, "-c", "import time; time.sleep(60)"])
+    assert server._stop_pid(p.pid) is True
+    assert p.wait(timeout=5) is not None
+
+
+def test_clone_without_git_is_moved_aside_not_deleted(tmp_path, monkeypatch):
+    broken = tmp_path / "LLMs-from-scratch"
+    broken.mkdir()
+    (broken / "half.txt").write_text("partial download")
+    monkeypatch.setattr(server, "CODE", broken)
+    server._heal_clone()
+    assert not broken.exists()
+    kept = list(tmp_path.glob("LLMs-from-scratch.damaged-*"))
+    assert len(kept) == 1 and (kept[0] / "half.txt").exists()
+
+
+def test_a_good_clone_is_left_alone():
+    before = server.CODE.exists() and (server.CODE / ".git").exists()
+    server._heal_clone()
+    assert (server.CODE / ".git").exists() == before
+
+
+def test_port_comes_from_the_environment_with_safe_fallback():
+    assert 1024 <= server.PORT <= 65535
