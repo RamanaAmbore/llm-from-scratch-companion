@@ -9,13 +9,14 @@
 </head>
 <body class="page-read">
 <header class="site-head">
-  <a class="brand" href="/" title="Learning companion home">
-    <span class="logo" aria-hidden="true"><svg viewBox="0 0 32 32" width="34" height="34"><rect width="32" height="32" rx="8" fill="#fff" fill-opacity=".14"/><path d="M7 22V10m0 12h6M16 22V10l4 8 4-8v12" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+  <div class="brand">
+    <a class="home" href="/" title="Learning companion home" aria-label="Home">    <span class="logo" aria-hidden="true"><svg viewBox="0 0 32 32" width="34" height="34"><rect width="32" height="32" rx="8" fill="#fff" fill-opacity=".14"/><path d="M7 22V10m0 12h6M16 22V10l4 8 4-8v12" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+    </a>
     <span class="titles">
-      <span class="title">Build a Large Language Model <em>(From Scratch)</em></span>
-      <span class="byline">Learning companion <i>for the book by</i> <b>Sebastian Raschka</b> <i>&middot; unofficial &middot; companion built by</i> <b class="me">Ramana R. Ambore</b></span>
+      <button type="button" class="title as-text" data-about="tool" title="What is this tool?">Build a Large Language Model <em>(From Scratch)</em></button>
+      <span class="byline">Learning companion <i>for the book by</i> <b>Sebastian Raschka</b> <i>&middot; unofficial &middot; companion built by</i> <b class="me"><button type="button" class="as-text" data-about="author" title="About the author of this companion">Ramana R. Ambore</button></b> <i>&middot;</i> <a class="gh-link" href="https://github.com/RamanaAmbore/llm-from-scratch-companion" target="_blank" rel="noopener noreferrer" title="This companion's repository on GitHub">github.com/RamanaAmbore/llm-from-scratch-companion</a></span>
     </span>
-  </a>
+  </div>
 </header>
 <nav class="menubar" aria-label="Sections">
   <button class="menu" data-page="read" title="Read: your copy of the book (the Ask panel stays beside it)">Read</button>
@@ -121,5 +122,6 @@
     <button id="src-close" aria-label="Close">Close</button></div>
   <pre id="src-body" tabindex="0"></pre>
 </dialog>
+<script type="module" src="/static/about.js"></script>
 </body>
 </html>

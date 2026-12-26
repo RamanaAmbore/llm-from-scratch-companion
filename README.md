@@ -73,13 +73,13 @@ Next time, just run `./start.sh` (same thing; `./setup.sh` also works). Press **
 **Setup is the one place where things get installed or changed**, and it is safe to run again (it only does what is missing). The dashboard itself never installs anything. The page has four parts and a help section:
 
 1. **Your copy of the book** (optional). Enter where your PDF is on this computer. It is checked, remembered and read in place (nothing is copied or uploaded). Leave it blank to add it later on the Read page. Web links are not supported.
-2. **The author's code, cloned from GitHub.** Clones [`rasbt/LLMs-from-scratch`](https://github.com/rasbt/LLMs-from-scratch) into `LLMs-from-scratch/` (or updates the clone) and checks out your chosen version: *Latest from GitHub* (recommended) or *the version this project was last verified with* (`UPSTREAM_VERIFIED`).
+2. **The book's code.** One field: the repository to **clone** (default [`rasbt/LLMs-from-scratch`](https://github.com/rasbt/LLMs-from-scratch), the author's), or the **folder of a copy already on this computer**. A GitHub address is cloned into `LLMs-from-scratch/` and checked out at your chosen version (*Latest from GitHub*, recommended, or *the version this project was last verified with*, `UPSTREAM_VERIFIED`). A folder path is used where it is: `LLMs-from-scratch/` becomes a link to it, nothing is copied, and nothing already there is deleted (an earlier clone is moved aside). A folder must be a git copy of the repository (`.git`, `ch02`, `pkg/llms_from_scratch`). Without this code there is nothing to run, so this part is needed.
 3. **Libraries.** Everything chapters 2 to 7 need ([`requirements.txt`](requirements.txt), plus the author's package) goes into the project's own `.venv/`, then the project's own tests check it. Optional extra: the libraries for the author's bonus tests (about 1 GB).
 4. **Claude, for the Ask panel** (optional). Tick or untick **Show the Ask panel**. The page shows whether Claude Code is installed and signed in. If it is not installed, it shows the install commands with **Copy** buttons (the dashboard does not run the installer for you), then `claude auth login`, and it re-checks by itself when you come back to the page or press **Check again**.
 
 A **Need help?** section answers the common problems (git or uv missing, disk space, "No PDF file found", an interrupted install, Claude not installed).
 
-The checks run before anything is installed: a book path that does not exist is reported straight away. Setup then runs three steps and shows the log: get the author's code, install the libraries, check that everything works.
+The checks run before anything is installed: a book path or code folder that does not exist, or a repository address that is not on GitHub, is reported straight away. Setup then runs three steps and shows the log: get the author's code, install the libraries, check that everything works.
 
 You can open the page again any time (**Setup** in the menu bar) and change your choices.
 
@@ -94,6 +94,8 @@ You can open the page again any time (**Setup** in the menu bar) and change your
 | **Ask** (panel on the right of both pages) | A question box answered by Claude. | Ask about the code or the book and get formatted answers that cite files and pages. Needs Claude Code (see [The Ask panel](#the-ask-panel)). |
 
 **Resizing.** Read and Code take turns in the same left-hand slot, and Ask is the shared panel on the right. Drag the divider between them to change the widths (double-click it to reset to an even split; with the divider focused, the left and right arrow keys also work). The PDF refits as you drag, and the width is remembered.
+
+**The header.** Click the title for a short description of what the tool is, or the author's name (Ramana R. Ambore) for a short bio with a link to ramanaambore.me. Both open as popups on every page, and the byline also links to this companion's repository.
 
 **Collapsing.** Each side has a **«** (left side) or **»** (Ask) arrow in its header. Collapse one and the other fills the window; click the thin bar to bring it back. One side always stays open. **Setup** (right of the menu) reopens the setup form. On a first visit with no PDF the dashboard opens on **Code**.
 

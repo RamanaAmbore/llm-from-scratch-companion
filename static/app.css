@@ -204,3 +204,26 @@ body.no-ask #ask-panel, body.no-ask #splitter, body.no-ask #rail-ask, body.no-as
 .btnlink:hover { border-color: var(--accent); }
 .nbs a.gh { margin-left: 4px; }
 footer a { color: inherit; }
+
+.brand a.home { color: inherit; text-decoration: none; }
+.brand a.title.home:hover { text-decoration: underline; }
+.brand .byline a.gh-link { color: #fff; text-decoration: none; border-bottom: 1px dotted rgba(255,255,255,.6); }
+.brand .byline a.gh-link:hover { border-bottom-style: solid; }
+
+/* header popups */
+.brand button.as-text { all: unset; cursor: pointer; color: inherit; font: inherit; letter-spacing: inherit; }
+.brand button.as-text:hover { text-decoration: underline; text-underline-offset: 3px; }
+.brand button.as-text:focus-visible { outline: 2px solid #ffd166; outline-offset: 2px; border-radius: 3px; }
+.brand .title.as-text { font-size: 21px; font-weight: 700; letter-spacing: -.01em; line-height: 1.2; }
+.about-dialog { width: min(560px, 92vw); padding: 0; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 44px rgba(0,0,0,.3); color: inherit; }
+.about-dialog::backdrop { background: rgba(10,40,48,.5); }
+.about-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; background: linear-gradient(90deg, var(--nav1), var(--nav2)); color: #fff; border-radius: 11px 11px 0 0; }
+.about-head h2 { margin: 0; font-size: 18px; }
+.about-close { all: unset; cursor: pointer; font-size: 26px; line-height: 1; padding: 0 6px; color: #fff; }
+.about-close:focus-visible { outline: 2px solid #ffd166; }
+.about-body { padding: 16px 22px 20px; line-height: 1.55; }
+.about-body ul { padding-left: 20px; } .about-body li { margin: 5px 0; }
+.about-role { color: var(--accent); font-weight: 650; margin-top: 0; }
+.about-links { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 0; }
+.about-links a.main-link { font-weight: 650; }
+@media (max-width: 900px) { .brand .title.as-text { font-size: 17px; } }

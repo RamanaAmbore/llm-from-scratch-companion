@@ -37,7 +37,7 @@ MY_WORK = ROOT / "my-work"
 CONFIG = ROOT / "config.json"
 OUTLINE_FILE = ROOT / "CODE_OUTLINE.md"
 UPSTREAM_URL = "https://github.com/rasbt/LLMs-from-scratch.git"
-AUTHOR_REPO = UPSTREAM_URL[:-4]   # the author's public repository, linked from the pages (read-only on GitHub)
+AUTHOR_REPO = UPSTREAM_URL[:-4]   # default: the author's public repository, linked from the pages (read-only on GitHub)
 APP_ID = "llm-from-scratch-companion"
 HOST = "127.0.0.1"
 try:
@@ -145,6 +145,17 @@ def health(refresh: bool = False):
 
 
 # ---------------------------------------------------------------- chapters
+def _author_repo():
+    """GitHub address of the code in use (its 'origin'), for the 'View on GitHub' links; the author's repo if unknown."""
+    try:
+        url = subprocess.run(["git", "-C", str(CODE), "remote", "get-url", "origin"], capture_output=True, text=True, timeout=5).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        url = ""
+    url = re.sub(r"^git@github\.com:", "https://github.com/", url)
+    m = GITHUB_URL.match(url)
+    return f"https://github.com/{m.group(1)}/{m.group(2)}" if m else AUTHOR_REPO
+
+
 def _chapter_sources(c):
     """The author's source files for a chapter: the library module, the chapter folder's scripts and the quick-run script."""
     found = []
@@ -182,13 +193,14 @@ def source_file(path: str):
 @app.get("/api/chapters")
 def chapters():
     out = []
+    repo = _author_repo()
     for c in CFG["chapters"]:
         out.append({
             "id": c["id"], "stage": c["stage"], "stageTitle": CFG["stages"][c["stage"]], "number": c["number"],
             "title": c["title"], "learn": c["learn"], "notes": c.get("notes", ""), "tries": c["tries"],
             "notebooks": [{"label": n["label"], "index": i} for i, n in enumerate(c["notebooks"])],
-            "sources": [{**f, "github": f"{AUTHOR_REPO}/blob/main/{f['path']}"} for f in _chapter_sources(c)],
-            "github": f"{AUTHOR_REPO}/tree/main/{_chapter_dir(c)}",
+            "sources": [{**f, "github": f"{repo}/blob/main/{f['path']}"} for f in _chapter_sources(c)],
+            "github": f"{repo}/tree/main/{_chapter_dir(c)}",
             "tests": [t["label"] for t in c["tests"]],
             "quick": ({"label": c["quick"]["label"], "est": c["quick"]["est"]} if c.get("quick") else None),
         })
@@ -308,7 +320,7 @@ def history(chapter: str | None = None):
 
 
 # ---------------------------------------------------------------- config and setup
-DEFAULT_CONFIG = {"extras": False, "upstream": "latest", "ask": True}
+DEFAULT_CONFIG = {"extras": False, "upstream": "latest", "ask": True, "code": UPSTREAM_URL}
 BASE_TEST_LIBS = {"pytest", "nbval"}
 
 
@@ -383,11 +395,41 @@ def requirements_for(cfg):
     return lines
 
 
+GITHUB_URL = re.compile(r"^https://github\.com/([\w.-]+)/([\w.-]+?)(?:\.git)?/?$", re.I)
+
+
+def parse_code_source(raw):
+    """Where the book's code comes from: a GitHub address to clone, or the folder of a copy already on this computer.
+    Returns ("url", normalised https .git address) or ("folder", absolute path as text). Blank means the author's repo."""
+    if raw is None or (isinstance(raw, str) and not raw.strip()):
+        return "url", UPSTREAM_URL
+    if not isinstance(raw, str) or len(raw) > 1000:
+        raise HTTPException(400, "Enter a GitHub address or the path of a folder on this computer.")
+    raw = raw.strip().strip("\"'")
+    if re.match(r"[a-z][a-z0-9+.-]*://", raw, re.I) or raw.startswith("git@"):
+        m = GITHUB_URL.match(raw)
+        if not m:
+            raise HTTPException(400, "Use a GitHub address such as https://github.com/rasbt/LLMs-from-scratch, "
+                                     "or the path of a folder on this computer.")
+        return "url", f"https://github.com/{m.group(1)}/{m.group(2)}.git"
+    folder = Path(raw).expanduser()
+    if not folder.is_dir():
+        raise HTTPException(404, "No folder found at that path.")
+    folder = folder.resolve()
+    if not (folder / ".git").exists() or not (folder / "pkg" / "llms_from_scratch").is_dir() or not (folder / "ch02").is_dir():
+        raise HTTPException(400, "That folder does not look like a copy of LLMs-from-scratch "
+                                 "(expected its .git, ch02 and pkg/llms_from_scratch).")
+    if folder == ROOT or ROOT in folder.parents and folder != CODE.resolve():
+        raise HTTPException(400, "Choose a folder outside this project, or leave the default to clone into it.")
+    return "folder", str(folder)
+
+
 def validate_setup(body):
     if not isinstance(body, dict):
         raise HTTPException(400, "Invalid form")
     cfg = {
         "extras": body.get("extras"), "upstream": body.get("upstream"), "ask": body.get("ask"),
+        "code": parse_code_source(body.get("code"))[1],
     }
     if cfg["upstream"] not in ("latest", "verified") \
             or not isinstance(cfg["extras"], bool) or not isinstance(cfg["ask"], bool):
@@ -433,28 +475,58 @@ def _run_logged(cmd, cwd=ROOT):
     return proc.returncode
 
 
+def _use_local_folder(folder):
+    """Use a copy of the code that is already on this computer, in place: LLMs-from-scratch/ becomes a link to it.
+    Nothing is copied, and neither the folder nor anything already at LLMs-from-scratch/ is deleted."""
+    if CODE.is_symlink():
+        if CODE.resolve() == folder:
+            SETUP["log"] += f"Already using {folder}.\n"
+            return
+        CODE.unlink()
+    elif CODE.exists() and (CODE.resolve() == folder or not any(CODE.iterdir())):
+        if CODE.resolve() == folder:
+            return
+        CODE.rmdir()
+    elif CODE.exists():
+        aside = CODE.with_name(f"{CODE.name}.previous-{datetime.now().strftime('%Y%m%d-%H%M%S')}")
+        CODE.rename(aside)
+        SETUP["log"] += f"Moved the clone that was here to {aside.name} (not deleted).\n"
+    CODE.symlink_to(folder, target_is_directory=True)
+    SETUP["log"] += f"Using your folder {folder} where it is (not copied, not changed).\n"
+    if not (CODE / "pkg" / "llms_from_scratch").is_dir():
+        raise RuntimeError("That folder does not contain pkg/llms_from_scratch.")
+
+
 def _setup_worker(cfg):
     def step(i, status):
         SETUP["steps"][i]["status"] = status
 
     try:
-        # 1. the author's code
+        # 1. the author's code: clone the repository, or use the folder the learner pointed to
         step(0, "running")
-        _heal_clone()
-        if (CODE / ".git").exists():
-            rc = _run_retry(["git", "-C", CODE, "fetch", "--quiet", "origin", "main"])
+        kind, where = parse_code_source(cfg["code"])
+        if kind == "folder":
+            _use_local_folder(Path(where))
         else:
-            rc = _run_retry(["git", "clone", UPSTREAM_URL, CODE])
-        if rc:
-            raise RuntimeError("Could not download the author's code. Check your internet connection and try again.")
-        verified = (ROOT / "UPSTREAM_VERIFIED").read_text().strip() if (ROOT / "UPSTREAM_VERIFIED").exists() else ""
-        if cfg["upstream"] == "verified" and re.fullmatch(r"[0-9a-f]{7,40}", verified):
-            rc = _run_logged(["git", "-C", CODE, "checkout", "--quiet", "--detach", verified])
-        else:
-            rc = _run_logged(["git", "-C", CODE, "checkout", "--quiet", "main"]) or _run_logged(["git", "-C", CODE, "merge", "--ff-only", "origin/main"])
-        if rc:
-            raise RuntimeError("Could not switch the author's code to the chosen version. "
-                               "If you edited files inside LLMs-from-scratch/, restore them and retry.")
+            if CODE.is_symlink():                       # an earlier choice of a local folder: drop only the link
+                CODE.unlink()
+                SETUP["log"] += "Stopped using the folder chosen earlier (it was not touched).\n"
+            _heal_clone()
+            if (CODE / ".git").exists():
+                _run_logged(["git", "-C", CODE, "remote", "set-url", "origin", where])
+                rc = _run_retry(["git", "-C", CODE, "fetch", "--quiet", "origin", "main"])
+            else:
+                rc = _run_retry(["git", "clone", where, CODE])
+            if rc:
+                raise RuntimeError("Could not download the author's code. Check your internet connection and try again.")
+            verified = (ROOT / "UPSTREAM_VERIFIED").read_text().strip() if (ROOT / "UPSTREAM_VERIFIED").exists() else ""
+            if cfg["upstream"] == "verified" and re.fullmatch(r"[0-9a-f]{7,40}", verified):
+                rc = _run_logged(["git", "-C", CODE, "checkout", "--quiet", "--detach", verified])
+            else:
+                rc = _run_logged(["git", "-C", CODE, "checkout", "--quiet", "main"]) or _run_logged(["git", "-C", CODE, "merge", "--ff-only", "origin/main"])
+            if rc:
+                raise RuntimeError("Could not switch the author's code to the chosen version. "
+                                   "If you edited files inside LLMs-from-scratch/, restore them and retry.")
         step(0, "done")
 
         # 2. libraries
@@ -500,7 +572,9 @@ def setup_info():
         "ready": is_ready(), "config": load_config() or DEFAULT_CONFIG, "configured": CONFIG.exists(),
         "python": platform.python_version(), "uv": bool(_uv_bin()), "git": bool(shutil.which("git")),
         "claude": bool(cli), "ollama": bool(shutil.which("ollama")), "book": book.name if book else None,
-        "bookPath": str(book) if book else None, "authorRepo": AUTHOR_REPO,
+        "bookPath": str(book) if book else None, "authorRepo": _author_repo(),
+        "code": (load_config() or {}).get("code", UPSTREAM_URL), "codeDefault": UPSTREAM_URL,
+        "codeIsLink": CODE.is_symlink(),
         "freeGb": free, "verified": ((ROOT / "UPSTREAM_VERIFIED").read_text().strip()[:7]
                                       if (ROOT / "UPSTREAM_VERIFIED").exists() else None),
         "running": SETUP["state"] == "running",
@@ -517,7 +591,7 @@ def features():
     """What the dashboard should show: the Ask panel only if the learner enabled it, and in what state."""
     cfg = load_config() or DEFAULT_CONFIG
     return {"ask": bool(cfg.get("ask", True)), "claude": claude_status() if cfg.get("ask", True) else None,
-            "authorRepo": AUTHOR_REPO}
+            "authorRepo": _author_repo()}
 
 
 @app.post("/api/setup/run")

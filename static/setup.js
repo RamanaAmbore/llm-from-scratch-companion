@@ -29,7 +29,8 @@ async function loadInfo() {
   );
   $("#book-path").value = info.bookPath || "";
   $("#book-state").textContent = info.bookPath ? "Remembered: " + info.bookPath + ". Change it above, or leave it as it is." : "No book added yet.";
-  $("#authorRepoNote") && ($("#authorRepoNote").href = info.authorRepo);
+  $("#code-source").value = (info.code || info.codeDefault).replace(/\.git$/, "");
+  codeChanged();
   checkClaude();
   $("#verified-sha").textContent = info.verified ? `(${info.verified})` : "";
   if (!info.verified) { const r = document.querySelector('input[name=upstream][value=verified]'); r.disabled = true; }
@@ -45,7 +46,7 @@ async function loadInfo() {
 $("#setup-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const f = new FormData(e.target);
-  const body = { upstream: f.get("upstream"), extras: f.has("extras"), ask: f.has("ask"), book: (f.get("book") || "").trim() };
+  const body = { upstream: f.get("upstream"), extras: f.has("extras"), ask: f.has("ask"), book: (f.get("book") || "").trim(), code: (f.get("code") || "").trim() };
   $("#form-error").hidden = true;
   try {
     await api("/api/setup/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -60,6 +61,15 @@ async function checkClaude() {
 }
 $("input[name=ask]").addEventListener("change", (e) => { $("#claude-box").hidden = !e.target.checked; });
 addEventListener("focus", () => { if (!$("#claude-box").hidden && !$("#form-view").hidden) checkClaude(); });  // back from installing in a terminal
+
+// A GitHub address can follow "latest" or "verified"; a folder is used as it is, so the choice does not apply.
+function codeChanged() {
+  const v = $("#code-source").value.trim();
+  const isUrl = v === "" || /^(https?:\/\/|git@)/i.test(v);
+  $("#version-opts").hidden = !isUrl;
+  $("#code-state").textContent = isUrl ? "Will be cloned from this address." : "Will use this folder where it is (not copied).";
+}
+$("#code-source").addEventListener("input", codeChanged);
 
 let timer = null;
 function showProgress() {

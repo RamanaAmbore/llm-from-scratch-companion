@@ -42,7 +42,7 @@ def test_setup_form_rejects_bad_values(bad):
 
 def test_setup_form_accepts_good_values():
     good = {"extras": False, "upstream": "verified", "ask": True}
-    assert server.validate_setup(good) == good
+    assert server.validate_setup(good) == {**good, "code": server.UPSTREAM_URL}   # blank code = the author's repo
 
 
 def test_prompt_validation():
@@ -443,3 +443,55 @@ def test_chapters_link_to_the_authors_github():
         assert c["github"].startswith("https://github.com/rasbt/LLMs-from-scratch/tree/main/ch")
         for f in c["sources"]:
             assert f["github"] == f"https://github.com/rasbt/LLMs-from-scratch/blob/main/{f['path']}"
+
+
+# --------------------------------------------------------------- where the book's code comes from
+def _fake_code_copy(root):
+    (root / ".git").mkdir(parents=True)
+    (root / "ch02").mkdir()
+    (root / "pkg" / "llms_from_scratch").mkdir(parents=True)
+    return root
+
+
+def test_code_source_blank_means_the_authors_repo():
+    assert server.parse_code_source("") == ("url", server.UPSTREAM_URL)
+    assert server.parse_code_source(None) == ("url", server.UPSTREAM_URL)
+
+
+@pytest.mark.parametrize("given", ["https://github.com/rasbt/LLMs-from-scratch", "https://github.com/rasbt/LLMs-from-scratch/",
+                                   "https://github.com/rasbt/LLMs-from-scratch.git"])
+def test_code_source_accepts_github_addresses(given):
+    assert server.parse_code_source(given) == ("url", "https://github.com/rasbt/LLMs-from-scratch.git")
+
+
+@pytest.mark.parametrize("bad", ["https://evil.example/x/y", "ftp://github.com/a/b", "https://github.com/onlyowner",
+                                 "git@gitlab.com:a/b.git", "/no/such/folder", "x" * 2000])
+def test_code_source_rejects_other_addresses(bad):
+    with pytest.raises(HTTPException):
+        server.parse_code_source(bad)
+
+
+def test_code_source_folder_must_look_like_the_repo(tmp_path):
+    plain = tmp_path / "plain"
+    plain.mkdir()
+    with pytest.raises(HTTPException):
+        server.parse_code_source(str(plain))
+    good = _fake_code_copy(tmp_path / "copy")
+    assert server.parse_code_source(str(good)) == ("folder", str(good.resolve()))
+
+
+def test_using_a_local_folder_links_it_and_deletes_nothing(tmp_path, monkeypatch):
+    mine = _fake_code_copy(tmp_path / "mine")
+    (mine / "README.md").write_text("keep me")
+    code = tmp_path / "proj" / "LLMs-from-scratch"
+    code.mkdir(parents=True)
+    (code / "old.txt").write_text("an earlier clone")
+    monkeypatch.setattr(server, "CODE", code)
+    monkeypatch.setitem(server.SETUP, "log", "")
+    server._use_local_folder(mine.resolve())
+    assert code.is_symlink() and code.resolve() == mine.resolve()
+    assert (mine / "README.md").read_text() == "keep me"                       # their folder untouched
+    asides = list((tmp_path / "proj").glob("LLMs-from-scratch.previous-*"))
+    assert len(asides) == 1 and (asides[0] / "old.txt").exists()                 # the old clone was moved, not deleted
+    server._use_local_folder(mine.resolve())                                    # running it again changes nothing
+    assert code.is_symlink() and len(list((tmp_path / "proj").glob("LLMs-from-scratch.previous-*"))) == 1
