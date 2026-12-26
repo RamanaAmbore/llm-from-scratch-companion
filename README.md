@@ -107,7 +107,7 @@ Each chapter card has a **Source code (read-only)** row: buttons that open the a
 
 Each chapter card has:
 
-- **Notebooks**: open a notebook in JupyterLab in a new browser tab. On first use the chapter's folder is copied into `my-work/`, and notebooks always open from **that copy**, so you can edit and experiment freely and the author's files are never touched. Delete a folder in `my-work/` to start that chapter over.
+- **Notebooks**: open a notebook in JupyterLab in a new browser tab. On first use the chapter's folder is copied into `my-work/`, and JupyterLab is rooted at `my-work/`, so its file browser shows only your copies and cannot reach the author's folder, and notebooks always open from **that copy**, so you can edit and experiment freely and the author's files are never touched. Delete a folder in `my-work/` to start that chapter over.
 - **Run checks**: runs the chapter's tests (this project's chapter checks, the author's library tests, and, for chapters 2 and 3, the chapter notebook top to bottom). You get one line such as "All 8 checks passed (1 skipped)", with the full output under *Technical details*.
 - **Quick run** (chapters 6 and 7): runs the author's whole finetuning script in a small test mode, to prove the pipeline works end to end without hours of training.
 - **Try changing this**: small experiments to try in your copy of the notebook.

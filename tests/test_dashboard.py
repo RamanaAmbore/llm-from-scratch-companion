@@ -358,3 +358,26 @@ def test_reading_position_is_remembered_per_book(tmp_path, monkeypatch):
     for bad in ({"page": 0}, {"page": "x"}, {"page": 5, "zoom": 9}, {}):
         with pytest.raises(HTTPException):
             asyncio.run(server.book_position(Req(bad)))
+
+
+def test_jupyter_sees_only_the_learners_copies(tmp_path, monkeypatch):
+    """JupyterLab is rooted at my-work/, so the author's folder is not even listed in its file browser."""
+    seen = {}
+
+    class FakeProc:
+        pid = 1234
+        def poll(self): return None
+
+    def fake_popen(cmd, **kw):
+        seen["cmd"], seen["cwd"] = cmd, kw.get("cwd")
+        return FakeProc()
+
+    monkeypatch.setattr(server, "MY_WORK", tmp_path / "my-work")
+    monkeypatch.setattr(server, "RUNS", tmp_path / "runs")
+    monkeypatch.setattr(server.subprocess, "Popen", fake_popen)
+    monkeypatch.setattr(server.socket, "create_connection", lambda *a, **k: type("S", (), {"close": lambda s: None})())
+    monkeypatch.setattr(server, "_jupyter", {})
+    server._ensure_jupyter()
+    assert f"--ServerApp.root_dir={tmp_path / 'my-work'}" in seen["cmd"]
+    assert Path(seen["cwd"]) == tmp_path / "my-work" and (tmp_path / "my-work").is_dir()
+    assert not any("LLMs-from-scratch" in part for part in seen["cmd"])

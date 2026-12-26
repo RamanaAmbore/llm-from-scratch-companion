@@ -977,11 +977,12 @@ def _ensure_jupyter():
         return _jupyter
     port, token = _free_port(), secrets.token_urlsafe(24)
     RUNS.mkdir(exist_ok=True)
+    MY_WORK.mkdir(exist_ok=True)  # Jupyter sees only the learner's own copies, never the author's folder
     log = (RUNS / "jupyter.log").open("w")
     proc = subprocess.Popen(
         [sys.executable, "-m", "jupyterlab", "--no-browser", f"--ServerApp.ip={HOST}", f"--port={port}",
-         f"--IdentityProvider.token={token}", f"--ServerApp.root_dir={ROOT}"],
-        cwd=ROOT, stdout=log, stderr=subprocess.STDOUT)
+         f"--IdentityProvider.token={token}", f"--ServerApp.root_dir={MY_WORK}"],
+        cwd=MY_WORK, stdout=log, stderr=subprocess.STDOUT)
     _jupyter.update(proc=proc, port=port, token=token)
     (RUNS / "jupyter.pid").write_text(str(proc.pid))
     for _ in range(60):
@@ -1027,7 +1028,7 @@ def open_notebook(chapter_id: str, index: int):
     if not mine.is_file():
         raise HTTPException(409, "Notebook not found in your copy.")
     j = _ensure_jupyter()
-    return {"url": f"http://{HOST}:{j['port']}/lab/tree/my-work/{chapter_id}/{name}?token={j['token']}"}
+    return {"url": f"http://{HOST}:{j['port']}/lab/tree/{chapter_id}/{name}?token={j['token']}"}
 
 
 # ---------------------------------------------------------------- book
