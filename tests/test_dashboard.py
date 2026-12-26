@@ -163,3 +163,15 @@ def test_published_outline_contains_no_book_material():
 def test_gitignore_keeps_book_material_out_of_the_repo():
     lines = {ln.strip() for ln in (ROOT / ".gitignore").read_text().splitlines()}
     assert {"*.pdf", "book/", "runs/", "my-work/", "LLMs-from-scratch/", "config.json"} <= lines
+
+
+def test_requirements_txt_lists_everything():
+    def names(path):
+        return {server._req_name(x) for x in path.read_text().splitlines() if server._req_name(x)}
+    allnames = names(server.ROOT / "requirements.txt")
+    sources = [server.ROOT / "requirements-dashboard.txt", server.ROOT / "requirements-extra.txt"]
+    if (server.CODE / "requirements.txt").exists():
+        sources.append(server.CODE / "requirements.txt")
+    for src in sources:
+        missing = names(src) - allnames
+        assert not missing, f"requirements.txt is missing {sorted(missing)} from {src.name}"

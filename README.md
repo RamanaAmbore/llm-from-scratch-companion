@@ -71,6 +71,7 @@ Ask uses **[Claude Code](https://claude.com/claude-code)**, which you install an
 | `chapters.json` | chapters, notebooks, checks and quick runs (the only things the dashboard can run) |
 | `CODE_OUTLINE.md`, `TUTOR_CONTEXT.md` | project context given to Claude: the stored code outline and the tutoring notes |
 | `tests/` | companion tests (chapters 2 and 3, and the dashboard's own logic) |
+| `requirements.txt` | every library needed, in one file (the dashboard, the author's code, and the test libraries); `setup.sh` installs these for you |
 | `setup.sh`, `start.sh`, `update.sh` | bootstrap, start and sync scripts |
 | `UPSTREAM_VERIFIED` | the author's commit this project was last verified against |
 | `LLMs-from-scratch/` | the author's code (cloned by setup, git-ignored) |

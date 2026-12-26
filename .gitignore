@@ -1,7 +1,10 @@
-# The book is copyrighted (Manning / Sebastian Raschka). Never commit it.
+# The book is copyrighted (Manning / Sebastian Raschka). Never commit it, in any form or location.
 *.pdf
-!static/vendor/**/*.pdf
+*.PDF
+*.epub
+*.mobi
 book/
+!static/vendor/**/*.pdf
 
 # Author's code is cloned by setup.sh from https://github.com/rasbt/LLMs-from-scratch
 LLMs-from-scratch/
