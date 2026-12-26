@@ -455,3 +455,6 @@ body.collapse-left main, body.collapse-ask main { grid-template-columns: minmax(
 body.collapse-left #rail-left, body.collapse-ask #rail-ask, .rail { display: none !important; }
 #pane-left, #pane-right { display: inline-block; visibility: visible; }
 .menubar .pane-toggle:disabled { opacity: .28; cursor: default; }
+
+/* no vertical line before Contents */
+.menubar .toolbar { border-left: 0; padding-left: 0; }
