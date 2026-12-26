@@ -315,6 +315,9 @@ function chapterCard(c) {
   const nbRow = el("div", { class: "nbs" }, el("strong", {}, "Notebooks (your own copy, safe to edit):"));
   c.notebooks.forEach((n) => nbRow.append(el("button", { onclick: () => openNb(n.index) }, n.label)));
 
+  const srcRow = el("div", { class: "nbs" }, el("strong", {}, "Source code (read-only):"));
+  (c.sources || []).forEach((f) => srcRow.append(el("button", { title: f.path, onclick: () => openSource(c, f) }, f.label)));
+
   const loadHistory = async () => {
     const rows = await api("/api/history?chapter=" + c.id);
     hist.replaceChildren(rows.length ? el("table", { class: "hist" }, rows.slice(0, 8).map((r) => el("tr", {},
@@ -329,7 +332,7 @@ function chapterCard(c) {
       el("button", { onclick: () => readChapter(c.number, c.title) }, "Read this chapter")),
     el("p", {}, c.learn),
     c.notes ? el("p", { class: "muted" }, c.notes) : "",
-    nbRow, note,
+    nbRow, (c.sources || []).length ? srcRow : "", note,
     el("div", { class: "actions" },
       mkBtn("Run checks", (b) => start("tests", b), "primary"),
       c.quick ? mkBtn("Quick run: " + c.quick.est, (b) => start("quick", b)) : ""),
@@ -492,3 +495,29 @@ loadSync();
 loadCodeOutline();
 loadChapters();
 loadBook();
+
+
+/* ------------------------------------------------------------ source viewer (author's code, read-only) */
+const srcDialog = $("#src-dialog");
+let srcChapter = null;
+async function openSource(chapter, file) {
+  srcChapter = chapter;
+  $("#src-title").textContent = file.path;
+  $("#src-body").textContent = "Loading...";
+  srcDialog.showModal();
+  try {
+    const r = await api("/api/source?path=" + encodeURIComponent(file.path));
+    const lines = r.text.split("\n");
+    const w = String(lines.length).length;
+    $("#src-body").textContent = lines.map((l, i) => String(i + 1).padStart(w, " ") + "  " + l).join("\n");
+    $("#src-body").scrollTop = 0;
+  } catch (e) { $("#src-body").textContent = e.message; }
+}
+$("#src-close").onclick = () => srcDialog.close();
+srcDialog.addEventListener("click", (e) => { if (e.target === srcDialog) srcDialog.close(); });
+$("#src-ask").onclick = () => {
+  srcDialog.close();
+  layout.collapseAsk = false; applyLayout();
+  if (srcChapter) $("#ask-chapter").value = srcChapter.id;
+  const q = $("#ask-input"); q.value = "Explain the code in " + $("#src-title").textContent + " in simple terms."; q.focus();
+};

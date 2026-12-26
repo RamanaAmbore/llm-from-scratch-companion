@@ -103,6 +103,8 @@ You can open the form again any time (**Setup** in the menu bar) and change your
 
 ### Code
 
+Each chapter card has a **Source code (read-only)** row: buttons that open the author's `.py` files for that chapter (the library module, plus scripts in the chapter folder) in a viewer inside the dashboard, with line numbers. **Ask Claude about this file** opens the Ask panel with that chapter selected and a starter question. Only `.py` and `.md` files inside the author's folder can be shown.
+
 Each chapter card has:
 
 - **Notebooks**: open a notebook in JupyterLab in a new browser tab. On first use the chapter's folder is copied into `my-work/`, and notebooks always open from **that copy**, so you can edit and experiment freely and the author's files are never touched. Delete a folder in `my-work/` to start that chapter over.

@@ -144,6 +144,40 @@ def health(refresh: bool = False):
 
 
 # ---------------------------------------------------------------- chapters
+def _chapter_sources(c):
+    """The author's source files for a chapter: the library module, the chapter folder's scripts and the quick-run script."""
+    found = []
+    def add(label, rel):
+        p = CODE / rel
+        if p.is_file() and not any(f["path"] == rel for f in found):
+            found.append({"label": label, "path": rel})
+    add(f"{c['id']}.py (library code)", f"pkg/llms_from_scratch/{c['id']}.py")
+    if c.get("quick", {}).get("script"):
+        add(Path(c["quick"]["script"]).name, c["quick"]["script"])
+    if c.get("script"):
+        add(Path(c["script"]).name, c["script"])
+    folder = Path(c["notebooks"][0]["path"]).parent if c["notebooks"] else None
+    if folder and (CODE / folder).is_dir():
+        for p in sorted((CODE / folder).glob("*.py")):
+            if not p.name.startswith("test"):
+                add(p.name, str(folder / p.name))
+    return found
+
+
+@app.get("/api/source")
+def source_file(path: str):
+    """Show one of the author's source files (read-only). Only .py/.md files inside the author's clone."""
+    if not isinstance(path, str) or len(path) > 300 or "\x00" in path:
+        raise HTTPException(400, "Bad path.")
+    base = CODE.resolve()
+    target = (CODE / path).resolve()
+    if base not in target.parents or target.suffix not in (".py", ".md") or not target.is_file():
+        raise HTTPException(404, "That file is not available.")
+    if target.stat().st_size > 400_000:
+        raise HTTPException(413, "That file is too large to show here.")
+    return {"path": str(target.relative_to(base)), "text": target.read_text(encoding="utf-8", errors="replace")}
+
+
 @app.get("/api/chapters")
 def chapters():
     out = []
@@ -152,6 +186,7 @@ def chapters():
             "id": c["id"], "stage": c["stage"], "stageTitle": CFG["stages"][c["stage"]], "number": c["number"],
             "title": c["title"], "learn": c["learn"], "notes": c.get("notes", ""), "tries": c["tries"],
             "notebooks": [{"label": n["label"], "index": i} for i, n in enumerate(c["notebooks"])],
+            "sources": _chapter_sources(c),
             "tests": [t["label"] for t in c["tests"]],
             "quick": ({"label": c["quick"]["label"], "est": c["quick"]["est"]} if c.get("quick") else None),
         })

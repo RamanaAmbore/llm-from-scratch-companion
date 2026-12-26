@@ -317,3 +317,20 @@ def test_book_path_rejects_non_pdf_content_and_names(tmp_path, monkeypatch):
         with pytest.raises(HTTPException):
             _from_path(str(p))
     assert not (tmp_path / "runs" / "book-location.json").exists()
+
+
+# --------------------------------------------------------------- source viewer
+def test_every_chapter_lists_its_library_source():
+    for c in server.CFG["chapters"]:
+        paths = [f["path"] for f in server._chapter_sources(c)]
+        assert f"pkg/llms_from_scratch/{c['id']}.py" in paths, c["id"]
+
+
+def test_source_viewer_serves_only_author_py_and_md_files():
+    ok = server.source_file("pkg/llms_from_scratch/ch03.py")
+    assert ok["path"] == "pkg/llms_from_scratch/ch03.py" and "class" in ok["text"]
+    for bad in ("../server.py", "pkg/../../server.py", "/etc/passwd",
+                "ch03/01_main-chapter-code/ch03.ipynb", "pkg/llms_from_scratch", "nope.py"):
+        with pytest.raises(HTTPException) as e:
+            server.source_file(bad)
+        assert e.value.status_code in (400, 404), bad

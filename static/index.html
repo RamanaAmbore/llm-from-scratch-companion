@@ -113,5 +113,11 @@
 </main>
 
 <script type="module" src="/static/app.js"></script>
+<dialog id="src-dialog" aria-labelledby="src-title">
+  <div class="src-head"><strong id="src-title"></strong><span class="grow"></span>
+    <button id="src-ask" title="Open the Ask panel with this file's chapter selected">Ask Claude about this file</button>
+    <button id="src-close" aria-label="Close">Close</button></div>
+  <pre id="src-body" tabindex="0"></pre>
+</dialog>
 </body>
 </html>
