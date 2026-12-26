@@ -36,6 +36,10 @@ function applyLayout() {
   b.classList.toggle("collapse-ask", layout.collapseAsk);
   document.querySelector("main").style.setProperty("--split", layout.split);
   document.querySelectorAll("[data-page]").forEach((m) => m.setAttribute("aria-selected", m.dataset.page === layout.page));
+  const tog = $("#collapse-toggle");   // one button, one place: its arrow and action depend on the current layout
+  if (layout.collapseLeft) { tog.innerHTML = "&raquo;"; tog.title = "Show the Read/Code side again"; tog.setAttribute("aria-label", tog.title); }
+  else if (layout.collapseAsk) { tog.innerHTML = "&laquo;"; tog.title = "Show Ask again"; tog.setAttribute("aria-label", tog.title); }
+  else { tog.innerHTML = "&laquo;"; tog.title = "Collapse Read or Code (Ask takes the whole window). Drag the divider to the right edge to collapse Ask."; tog.setAttribute("aria-label", "Collapse Read or Code"); }
   $("#rail-left").innerHTML = layout.page === "read" ? "&raquo; Read" : "&raquo; Code";
   localStorage.setItem("layout", JSON.stringify(layout));
   if (layout.page === "read" && !layout.collapseLeft && typeof renderPage === "function") renderPage();  // page width follows the panel width
@@ -47,8 +51,10 @@ const goPage = (p) => { layout.page = p; applyLayout(); };
 const showBook = () => { layout.page = "read"; layout.collapseLeft = false; applyLayout(); };
 document.querySelectorAll("[data-page]").forEach((m) => m.addEventListener("click", () => goPage(m.dataset.page)));
 const collapseLeft = () => { layout.collapseLeft = true; layout.collapseAsk = false; applyLayout(); };
-$("#collapse-left").onclick = collapseLeft;
-$("#collapse-ask").onclick = () => { layout.collapseAsk = true; layout.collapseLeft = false; applyLayout(); };
+$("#collapse-toggle").onclick = () => {
+  if (layout.collapseLeft || layout.collapseAsk) { layout.collapseLeft = layout.collapseAsk = false; applyLayout(); }  // restore both
+  else collapseLeft();
+};
 // Divider between the left page (Read or Code) and Ask: drag, arrow keys, double-click to reset.
 const splitter = $("#splitter"), mainEl = document.querySelector("main");
 const setSplit = (r, save = true) => {
@@ -62,9 +68,17 @@ splitter.addEventListener("pointerdown", (e) => {
 });
 splitter.addEventListener("pointermove", (e) => {
   if (!splitter.hasPointerCapture(e.pointerId)) return;
-  const box = mainEl.getBoundingClientRect(); setSplit((e.clientX - box.left) / box.width, false);
+  const box = mainEl.getBoundingClientRect(); dragRatio = (e.clientX - box.left) / box.width; setSplit(dragRatio, false);
 });
-const endDrag = (e) => { if (splitter.hasPointerCapture(e.pointerId)) splitter.releasePointerCapture(e.pointerId); document.body.classList.remove("resizing"); setSplit(layout.split); };
+let dragRatio = 0.5;
+const endDrag = (e) => {
+  if (splitter.hasPointerCapture(e.pointerId)) splitter.releasePointerCapture(e.pointerId);
+  document.body.classList.remove("resizing");
+  if (dragRatio > 0.93) { setSplit(layout.split); layout.collapseAsk = true; layout.collapseLeft = false; applyLayout(); }       // dragged to the right edge: Ask collapses
+  else if (dragRatio < 0.07) { setSplit(layout.split); layout.collapseLeft = true; layout.collapseAsk = false; applyLayout(); }   // dragged to the left edge
+  else setSplit(layout.split);
+  dragRatio = 0.5;
+};
 splitter.addEventListener("pointerup", endDrag); splitter.addEventListener("pointercancel", endDrag);
 splitter.addEventListener("dblclick", () => setSplit(0.5));
 splitter.addEventListener("keydown", (e) => {

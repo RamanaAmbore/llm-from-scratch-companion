@@ -97,7 +97,7 @@ You can open the page again any time (**Setup** in the menu bar) and change your
 
 **The header.** Click the title for a short description of what the tool is, or the author's name (Ramana R. Ambore) for a short bio with a link to ramanaambore.me. Both open as popups on every page, and the byline also links to this companion's repository.
 
-**Collapsing.** Each side has a **«** (left side) or **»** (Ask) arrow in its header. Collapse one and the other fills the window; click the thin bar to bring it back. One side always stays open. **Setup** (right of the menu) reopens the setup form. On a first visit with no PDF the dashboard opens on **Code**.
+**Collapsing.** One arrow button sits in the menu bar, always in the same place. **«** collapses Read/Code so Ask fills the window, **»** (or **«** when Ask is collapsed) brings both back. Dragging the divider to the right edge collapses Ask. The thin bar on a collapsed side also restores it. One side always stays open. **Setup** (right of the menu) reopens the setup form. On a first visit with no PDF the dashboard opens on **Code**.
 
 ### Code
 

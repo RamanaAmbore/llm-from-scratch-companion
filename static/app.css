@@ -199,7 +199,7 @@ body.no-book #read-panel .toolbar, body.no-book #read-panel #toc, body.no-book #
 .ask-need { padding: 24px 28px; overflow: auto; flex: 1; }
 .ask-need h2 { margin-top: 0; }
 body.no-ask main { grid-template-columns: minmax(0, 1fr); }
-body.no-ask #ask-panel, body.no-ask #splitter, body.no-ask #rail-ask, body.no-ask #collapse-left, body.no-ask #collapse-ask { display: none !important; }
+body.no-ask #ask-panel, body.no-ask #splitter, body.no-ask #rail-ask, body.no-ask #collapse-toggle { display: none !important; }
 .btnlink { font: inherit; padding: 5px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: inherit; text-decoration: none; }
 .btnlink:hover { border-color: var(--accent); }
 .nbs a.gh { margin-left: 4px; }
@@ -439,3 +439,6 @@ body.page-read:not(.no-book):not(.collapse-left) .menubar .toolbar { display: fl
 .menubar .toolbar button:not(.booklink) { height: 24px; }
 .menubar .toolbar .booklink { font-size: 13px; }
 .menubar .toolbar .booklink { margin: 0 0 0 6px; }
+
+/* the single collapse/restore button stays visible in every layout */
+body.collapse-left #collapse-toggle, body.collapse-ask #collapse-toggle { display: inline-block; visibility: visible; }
