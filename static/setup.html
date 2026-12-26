@@ -16,17 +16,27 @@
       <span class="byline">Learning companion <i>for the book by</i> <b>Sebastian Raschka</b> <i>&middot; unofficial &middot; companion built by</i> <b class="me">Ramana R. Ambore</b></span>
     </span>
   </a>
-  <nav><a class="gear light" href="/">Dashboard</a></nav>
+  <nav><a class="gear light" href="https://github.com/rasbt/LLMs-from-scratch" target="_blank" rel="noopener noreferrer" title="The author's repository on GitHub">Author's GitHub</a><a id="dash-link" class="gear light" href="/" hidden>Dashboard</a></nav>
 </header>
 
 <main class="setup-main">
   <section id="form-view">
     <h2>Let's set things up</h2>
-    <p class="muted">This installs everything for chapters 2 to 7 (about 3 GB, including PyTorch and TensorFlow). Answer a few questions, then press <strong>Start setup</strong>. Nothing is installed until you do. You can come back to this page later to change your choices.</p>
+    <p class="muted">This is the only place where things get installed or changed. Running it again is safe: it only does what is missing. This installs everything for chapters 2 to 7 (about 3 GB, including PyTorch and TensorFlow). Answer a few questions, then press <strong>Start setup</strong>. Nothing is installed until you do. You can come back to this page later to change your choices.</p>
 
     <form id="setup-form">
       <fieldset>
-        <legend>1. Which version of the author's code?</legend>
+        <legend>1. Your copy of the book <span class="muted">(optional)</span></legend>
+        <p class="muted">The book is copyrighted, so this project does not include it. If you have the PDF, enter where it is on <em>this computer</em>. It is read where it is (nothing is copied or uploaded) and the location is remembered. Leave it blank to add it later on the Read page.</p>
+        <label for="book-path" class="field-label">Location of the PDF</label>
+        <input id="book-path" name="book" type="text" class="wide" placeholder="~/Downloads/Build-a-large-language-model.pdf" autocomplete="off" spellcheck="false">
+        <p class="muted small">A path such as <code>~/Downloads/book.pdf</code>. On a Mac: right-click the file in Finder, hold <kbd>Option</kbd>, choose <b>Copy as Pathname</b>, and paste it here. Web links are not supported; download the PDF you own first.</p>
+        <p id="book-state" class="muted"></p>
+      </fieldset>
+
+      <fieldset>
+        <legend>2. The author's code, cloned from GitHub</legend>
+        <p class="muted">The book's code is <a href="https://github.com/rasbt/LLMs-from-scratch" target="_blank" rel="noopener noreferrer">Sebastian Raschka's public repository</a>. It is cloned into the <code>LLMs-from-scratch/</code> folder and never edited; your own editable copies go in <code>my-work/</code>. Which version?</p>
         <label class="opt"><input type="radio" name="upstream" value="latest" checked>
           <span><strong>Latest from GitHub (recommended)</strong><br><span class="muted">Always current with Sebastian Raschka's repository, including bug fixes.</span></span></label>
         <label class="opt"><input type="radio" name="upstream" value="verified">
@@ -34,17 +44,30 @@
       </fieldset>
 
       <fieldset>
-        <legend>2. Extra libraries for the author's bonus tests <span class="muted">(optional)</span></legend>
+        <legend>3. Libraries</legend>
+        <p class="muted">Everything chapters 2 to 7 need (PyTorch, TensorFlow, tiktoken, JupyterLab and the test tools, about 3 GB) is installed automatically into this project's own <code>.venv</code>, and checked. Nothing else on your computer is changed. One optional extra:</p>
         <label class="opt"><input type="checkbox" name="extras">
-          <span><strong>Install them</strong><br><span class="muted">Hugging Face <code>transformers</code> and friends. Large (about 1 GB). You don't need them for the book's chapters.</span></span></label>
+          <span><strong>Also install the extra libraries for the author's bonus tests</strong><br><span class="muted">Hugging Face <code>transformers</code> and friends. Large (about 1 GB). You don't need them for the book's chapters.</span></span></label>
       </fieldset>
 
       <fieldset>
-        <legend>3. Ask questions about the book and code <span class="muted">(optional)</span></legend>
+        <legend>4. Claude, for the Ask panel <span class="muted">(optional)</span></legend>
         <label class="opt"><input type="checkbox" name="ask" checked>
-          <span><strong>Enable the Ask tab</strong><br><span class="muted">Uses <a href="https://claude.com/claude-code" target="_blank" rel="noreferrer">Claude Code</a> that you sign in to yourself. No API key is needed or stored here.</span></span></label>
-        <p id="claude-state" class="muted"></p>
+          <span><strong>Show the Ask panel</strong><br><span class="muted">Answers come from <a href="https://claude.com/claude-code" target="_blank" rel="noreferrer">Claude Code</a>, the <code>claude</code> command-line tool on this computer, which you sign in to yourself. Untick this to hide the panel.</span></span></label>
+        <div id="claude-box" class="card claude-box"></div>
       </fieldset>
+
+      <details class="card help" id="help">
+        <summary><strong>Need help?</strong></summary>
+        <ul>
+          <li><strong>"git" or "uv" not found.</strong> Install git first (macOS: run <code>xcode-select --install</code>). Run <code>./setup.sh</code> from the project folder once; it installs <code>uv</code> for you.</li>
+          <li><strong>Not enough disk space.</strong> The full install needs about 6 GB free.</li>
+          <li><strong>"No PDF file found".</strong> Give the full path to a <code>.pdf</code> on this computer. Web links do not work: download the book first. You can also leave it blank and add the book later on the Read page.</li>
+          <li><strong>The install stopped half way.</strong> Press Start setup again. It is safe to repeat and picks up where it stopped. The log shows the reason.</li>
+          <li><strong>Claude: "not installed".</strong> Run one of the install commands above in a terminal, then <code>claude auth login</code>; this page notices when you come back. The Ask panel is optional: everything else works without it.</li>
+          <li><strong>Anything else.</strong> See the <a href="https://github.com/RamanaAmbore/llm-from-scratch-companion#if-something-goes-wrong" target="_blank" rel="noopener noreferrer">troubleshooting table in the README</a>.</li>
+        </ul>
+      </details>
 
       <div id="checks" class="card"></div>
 

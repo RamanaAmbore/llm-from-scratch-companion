@@ -37,6 +37,7 @@ MY_WORK = ROOT / "my-work"
 CONFIG = ROOT / "config.json"
 OUTLINE_FILE = ROOT / "CODE_OUTLINE.md"
 UPSTREAM_URL = "https://github.com/rasbt/LLMs-from-scratch.git"
+AUTHOR_REPO = UPSTREAM_URL[:-4]   # the author's public repository, linked from the pages (read-only on GitHub)
 APP_ID = "llm-from-scratch-companion"
 HOST = "127.0.0.1"
 try:
@@ -128,8 +129,8 @@ def compute_health():
     add("Ollama (optional, ch07 scoring)", shutil.which("ollama") is not None,
         "installed" if shutil.which("ollama") else "not installed (optional)", "Install from ollama.com, then: ollama pull llama3")
     cli = _claude_bin()
-    add("Claude Code (Ask tab, optional)", cli is not None, "installed" if cli else "not installed",
-        "Install Claude Code from claude.com/claude-code and sign in; then the Ask tab works.")
+    add("Claude Code (Ask panel, optional)", cli is not None, "installed" if cli else "not installed",
+        "Install Claude Code (see Setup), sign in, then the Ask panel works.")
     book = _find_book()
     add("Book PDF (optional)", book is not None, book.name if book else "not found",
         "Use 'Choose your PDF' in the Read tab, or put your own copy in the book/ folder.")
@@ -186,7 +187,8 @@ def chapters():
             "id": c["id"], "stage": c["stage"], "stageTitle": CFG["stages"][c["stage"]], "number": c["number"],
             "title": c["title"], "learn": c["learn"], "notes": c.get("notes", ""), "tries": c["tries"],
             "notebooks": [{"label": n["label"], "index": i} for i, n in enumerate(c["notebooks"])],
-            "sources": _chapter_sources(c),
+            "sources": [{**f, "github": f"{AUTHOR_REPO}/blob/main/{f['path']}"} for f in _chapter_sources(c)],
+            "github": f"{AUTHOR_REPO}/tree/main/{_chapter_dir(c)}",
             "tests": [t["label"] for t in c["tests"]],
             "quick": ({"label": c["quick"]["label"], "est": c["quick"]["est"]} if c.get("quick") else None),
         })
@@ -327,7 +329,35 @@ def is_ready():
 
 
 def _claude_bin():
-    return shutil.which("claude")
+    found = shutil.which("claude")
+    if found:
+        return found
+    for p in (Path.home() / ".local/bin/claude", Path.home() / ".claude/local/claude", Path("/opt/homebrew/bin/claude"), Path("/usr/local/bin/claude")):
+        if p.is_file() and os.access(p, os.X_OK):
+            return str(p)
+    return None
+
+
+CLAUDE_INSTALL = [
+    {"label": "macOS, Linux or WSL (official installer)", "cmd": "curl -fsSL https://claude.ai/install.sh | bash"},
+    {"label": "Homebrew (macOS)", "cmd": "brew install --cask claude-code"},
+    {"label": "npm (needs Node.js)", "cmd": "npm install -g @anthropic-ai/claude-code"},
+]
+
+
+def claude_status():
+    """Where the learner stands with Claude Code: 'missing' (not installed), 'signin' (installed, not signed in) or 'ready'."""
+    cli = _claude_bin()
+    if not cli:
+        return {"state": "missing", "version": None, "install": CLAUDE_INSTALL}
+    version = None
+    try:
+        version = subprocess.run([cli, "--version"], capture_output=True, text=True, timeout=10).stdout.strip() or None
+        r = subprocess.run([cli, "auth", "status"], capture_output=True, text=True, timeout=15)
+        signed_in = bool(json.loads(r.stdout).get("loggedIn"))
+    except (OSError, ValueError, subprocess.SubprocessError):
+        signed_in = False
+    return {"state": "ready" if signed_in else "signin", "version": version, "install": CLAUDE_INSTALL}
 
 
 def _uv_bin():
@@ -470,17 +500,35 @@ def setup_info():
         "ready": is_ready(), "config": load_config() or DEFAULT_CONFIG, "configured": CONFIG.exists(),
         "python": platform.python_version(), "uv": bool(_uv_bin()), "git": bool(shutil.which("git")),
         "claude": bool(cli), "ollama": bool(shutil.which("ollama")), "book": book.name if book else None,
+        "bookPath": str(book) if book else None, "authorRepo": AUTHOR_REPO,
         "freeGb": free, "verified": ((ROOT / "UPSTREAM_VERIFIED").read_text().strip()[:7]
                                       if (ROOT / "UPSTREAM_VERIFIED").exists() else None),
         "running": SETUP["state"] == "running",
     }
 
 
+@app.get("/api/claude/status")
+def claude_status_endpoint():
+    return claude_status()
+
+
+@app.get("/api/features")
+def features():
+    """What the dashboard should show: the Ask panel only if the learner enabled it, and in what state."""
+    cfg = load_config() or DEFAULT_CONFIG
+    return {"ask": bool(cfg.get("ask", True)), "claude": claude_status() if cfg.get("ask", True) else None,
+            "authorRepo": AUTHOR_REPO}
+
+
 @app.post("/api/setup/run")
 async def setup_run(request: Request):
-    cfg = validate_setup(await request.json())
+    body = await request.json()
+    cfg = validate_setup(body)
     if SETUP["state"] == "running":
         raise HTTPException(409, "Setup is already running.")
+    book = body.get("book")
+    if isinstance(book, str) and book.strip():          # blank = leave the remembered book as it is
+        remember_book_path(book)                        # a bad path is reported now, before anything is installed
     SETUP.update(state="running", error=None, log="", steps=[
         {"name": "Get the author's code", "status": "waiting"},
         {"name": "Install the libraries", "status": "waiting"},
@@ -731,7 +779,7 @@ def build_prompt(payload, use_book=False):
 def _friendly_cli_error(text):
     t = (text or "").lower()
     if "not logged in" in t or "/login" in t or "authentication" in t or "unauthorized" in t:
-        return "Claude Code is not signed in. Open a terminal, run `claude`, sign in, then ask again."
+        return "Claude Code is not signed in. Open a terminal, run `claude auth login`, then ask again."
     if "usage limit" in t or "rate limit" in t or "limit reached" in t:
         return "Your Claude usage limit was reached. Try again later: " + (text or "")[:200]
     return (text or "Claude Code reported an error.")[:500]
@@ -1104,11 +1152,8 @@ async def book_upload(request: Request):
     return _save_book(await request.body())
 
 
-@app.post("/api/book/path")
-async def book_from_path(request: Request):
-    """Remember where the learner's PDF is on this computer (a file path or file:// link). It is read in place."""
-    body = await request.json()
-    raw = body.get("path") if isinstance(body, dict) else None
+def remember_book_path(raw):
+    """Validate a PDF location (a path or file:// link on this computer) and remember it. The file is read in place."""
     if not isinstance(raw, str) or not raw.strip() or len(raw) > 2000:
         raise HTTPException(400, "Enter the path of the PDF on this computer, for example ~/Downloads/book.pdf")
     raw = raw.strip().strip("\"'")
@@ -1130,6 +1175,13 @@ async def book_from_path(request: Request):
     BOOK_LOCATION.write_text(json.dumps({"path": str(src.resolve())}))
     INDEX["state"] = "none"  # indexed once, on the first question that uses the book
     return {"ok": True, "path": str(src.resolve()), "bytes": size}
+
+
+@app.post("/api/book/path")
+async def book_from_path(request: Request):
+    """Remember where the learner's PDF is on this computer. It is read in place."""
+    body = await request.json()
+    return remember_book_path(body.get("path") if isinstance(body, dict) else None)
 
 
 @app.get("/api/book")

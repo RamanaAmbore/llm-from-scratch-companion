@@ -381,3 +381,65 @@ def test_jupyter_sees_only_the_learners_copies(tmp_path, monkeypatch):
     assert f"--ServerApp.root_dir={tmp_path / 'my-work'}" in seen["cmd"]
     assert Path(seen["cwd"]) == tmp_path / "my-work" and (tmp_path / "my-work").is_dir()
     assert not any("LLMs-from-scratch" in part for part in seen["cmd"])
+
+
+# --------------------------------------------------------------- setup: book, Claude, GitHub links
+def test_claude_status_states(monkeypatch):
+    import subprocess
+    monkeypatch.setattr(server, "_claude_bin", lambda: None)
+    assert server.claude_status()["state"] == "missing" and server.claude_status()["install"]
+
+    monkeypatch.setattr(server, "_claude_bin", lambda: "/x/claude")
+
+    def run(signed_in):
+        def fake(cmd, **kw):
+            out = "2.1 (Claude Code)" if "--version" in cmd else json.dumps({"loggedIn": signed_in})
+            return subprocess.CompletedProcess(cmd, 0, stdout=out, stderr="")
+        return fake
+
+    monkeypatch.setattr(server.subprocess, "run", run(False))
+    assert server.claude_status()["state"] == "signin"
+    monkeypatch.setattr(server.subprocess, "run", run(True))
+    assert server.claude_status()["state"] == "ready"
+
+    def boom(*a, **k):
+        raise subprocess.TimeoutExpired("claude", 1)
+    monkeypatch.setattr(server.subprocess, "run", boom)
+    assert server.claude_status()["state"] == "signin"      # installed but unreadable: ask them to sign in, never crash
+
+
+def test_features_hide_ask_when_disabled(monkeypatch):
+    monkeypatch.setattr(server, "load_config", lambda: {"extras": False, "upstream": "latest", "ask": False})
+    f = server.features()
+    assert f["ask"] is False and f["claude"] is None
+    assert f["authorRepo"] == "https://github.com/rasbt/LLMs-from-scratch"
+
+
+def test_setup_run_rejects_a_bad_book_path_before_installing(tmp_path, monkeypatch):
+    import asyncio
+    monkeypatch.setattr(server, "RUNS", tmp_path)
+    monkeypatch.setattr(server, "BOOK_LOCATION", tmp_path / "loc.json")
+    started = []
+    monkeypatch.setattr(server.threading, "Thread", lambda *a, **k: started.append(1) or type("T", (), {"start": lambda s: None})())
+
+    class Req:
+        def __init__(self, b): self.b = b
+        async def json(self): return self.b
+
+    good = {"upstream": "latest", "extras": False, "ask": True}
+    for bad in ("https://example.com/book.pdf", str(tmp_path / "missing.pdf")):
+        with pytest.raises(HTTPException):
+            asyncio.run(server.setup_run(Req({**good, "book": bad})))
+    assert not started and not (tmp_path / "loc.json").exists()
+    pdf = tmp_path / "b.pdf"
+    pdf.write_bytes(b"%PDF-1.4 x")
+    asyncio.run(server.setup_run(Req({**good, "book": str(pdf)})))
+    assert started and json.loads((tmp_path / "loc.json").read_text())["path"] == str(pdf.resolve())
+    server.SETUP["state"] = "idle"
+
+
+def test_chapters_link_to_the_authors_github():
+    for c in server.chapters():
+        assert c["github"].startswith("https://github.com/rasbt/LLMs-from-scratch/tree/main/ch")
+        for f in c["sources"]:
+            assert f["github"] == f"https://github.com/rasbt/LLMs-from-scratch/blob/main/{f['path']}"

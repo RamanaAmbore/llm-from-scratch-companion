@@ -63,29 +63,25 @@ cd llm-from-scratch-companion
 ```
 
 1. `./setup.sh` creates a small Python environment (`.venv/`), starts the dashboard and opens your browser. The terminal prints the link: **http://127.0.0.1:8765**.
-2. On first run the browser shows the **setup form**. Answer it and press **Start setup**.
-3. When the three steps finish, the dashboard opens with the page on the left and the **Ask** panel on the right.
-4. Tell the dashboard where your PDF is (the **Book** pane asks, only while none is set) (see [Adding your book](#adding-your-book)). This is optional and only asked for when no PDF is there yet.
+2. Until setup is done, the browser shows **only the Setup page**. Answer its four parts and press **Start setup**.
+3. When setup finishes, the dashboard opens with two pages, **Read** (the book) and **Code**, and the **Ask** panel beside them.
 
 Next time, just run `./start.sh` (same thing; `./setup.sh` also works). Press **Ctrl+C** in the terminal to stop the dashboard.
 
 ## What setup does
 
-The setup form asks:
+**Setup is the one place where things get installed or changed**, and it is safe to run again (it only does what is missing). The dashboard itself never installs anything. The page has four parts and a help section:
 
-1. **Which version of the author's code?** *Latest from GitHub* (recommended), or *the version this project was last verified with* (the commit in `UPSTREAM_VERIFIED`), which is the most predictable choice if something changed upstream.
-2. **Extra libraries for the author's bonus tests?** Optional, about 1 GB (Hugging Face `transformers` and friends). You do not need them for the book's chapters.
-3. **Enable the Ask panel?** Optional. It uses your own Claude Code sign-in.
+1. **Your copy of the book** (optional). Enter where your PDF is on this computer. It is checked, remembered and read in place (nothing is copied or uploaded). Leave it blank to add it later on the Read page. Web links are not supported.
+2. **The author's code, cloned from GitHub.** Clones [`rasbt/LLMs-from-scratch`](https://github.com/rasbt/LLMs-from-scratch) into `LLMs-from-scratch/` (or updates the clone) and checks out your chosen version: *Latest from GitHub* (recommended) or *the version this project was last verified with* (`UPSTREAM_VERIFIED`).
+3. **Libraries.** Everything chapters 2 to 7 need ([`requirements.txt`](requirements.txt), plus the author's package) goes into the project's own `.venv/`, then the project's own tests check it. Optional extra: the libraries for the author's bonus tests (about 1 GB).
+4. **Claude, for the Ask panel** (optional). Tick or untick **Show the Ask panel**. The page shows whether Claude Code is installed and signed in. If it is not installed, it shows the install commands with **Copy** buttons (the dashboard does not run the installer for you), then `claude auth login`, and it re-checks by itself when you come back to the page or press **Check again**.
 
-The setup form does not ask for the book. You add it afterwards, from the dashboard (see [Adding your book](#adding-your-book)).
+A **Need help?** section answers the common problems (git or uv missing, disk space, "No PDF file found", an interrupted install, Claude not installed).
 
-Then it runs three steps and shows the log as it goes:
+The checks run before anything is installed: a book path that does not exist is reported straight away. Setup then runs three steps and shows the log: get the author's code, install the libraries, check that everything works.
 
-1. **Get the author's code**: clones `rasbt/LLMs-from-scratch` into `LLMs-from-scratch/`, or updates the existing clone, and checks out your chosen version.
-2. **Install the libraries**: everything in [`requirements.txt`](requirements.txt), plus the author's package in editable mode.
-3. **Check that everything works**: runs this project's own tests.
-
-You can open the form again any time (**Setup** in the menu bar) and change your choices. Submitting it again is safe: existing work is reused and only what is missing is installed.
+You can open the page again any time (**Setup** in the menu bar) and change your choices.
 
 ## Using the dashboard
 
@@ -102,6 +98,8 @@ You can open the form again any time (**Setup** in the menu bar) and change your
 **Collapsing.** Each side has a **«** (left side) or **»** (Ask) arrow in its header. Collapse one and the other fills the window; click the thin bar to bring it back. One side always stays open. **Setup** (right of the menu) reopens the setup form. On a first visit with no PDF the dashboard opens on **Code**.
 
 ### Code
+
+Every chapter card also has a **View on GitHub** link to that chapter's folder in the author's repository, and the source viewer links each file the same way. The repository address is built in, so these links work from the first run.
 
 Each chapter card has a **Source code (read-only)** row: buttons that open the author's `.py` files for that chapter (the library module, plus scripts in the chapter folder) in a viewer inside the dashboard, with line numbers. **Ask Claude about this file** opens the Ask panel with that chapter selected and a starter question. Only `.py` and `.md` files inside the author's folder can be shown.
 
@@ -122,10 +120,12 @@ The chapters are grouped in the book's three stages, each with its own colour: *
 
 #### Adding your book
 
-The book is copyrighted and is not included, so until you add it the **Book** pane shows an **Add your copy of the book** card. It appears only while no PDF is in place; once you have added one it never asks again. Three ways to add it:
+The book is copyrighted and is not included, so until you add it the **Read** page shows a **Where is your copy of the book?** card. It appears only while no PDF is in place; once you have added one it never asks again. Four ways to add it:
 
-- **Choose your PDF**: pick the file in your browser (a copy is saved in `book/` on this computer).
-- **Give its location** (recommended): type or paste the file's path on this computer, for example `~/Downloads/Build-a-large-language-model.pdf` (a `file://` link also works), and press **Use this file**. The dashboard **remembers the location** and reads the file where it is, with no copy. The Book pane shows the location with a **Change** link, and if the file moves it asks for the new location.
+- **In Setup** (part 1): enter the location there, and the Read page opens with the book already shown.
+
+- **Choose a PDF file** (small link at the bottom of the card): pick the file in your browser (a copy is saved in `book/` on this computer).
+- **Give its location** (recommended): type or paste the file's path on this computer, for example `~/Downloads/Build-a-large-language-model.pdf` (a `file://` link also works), and press **Open book**. The dashboard **remembers the location** and reads the file where it is, with no copy. The Read page shows the location with a **Change** link, and if the file moves it asks for the new location.
 - **Drop it in the folder**: put the PDF in `book/` next to this project and reload.
 
 Web links (`https://...`) are not supported: download the PDF you own first. Nothing is uploaded anywhere: the file stays on your computer. To use a different book, press **Change** and add it the same way.
@@ -137,6 +137,8 @@ Load your PDF to read in the browser, with a contents list taken from the PDF it
 ![Code and Ask side by side](docs/screenshots/side-by-side.png)
 
 ## The Ask panel
+
+The Ask panel appears when you leave **Show the Ask panel** ticked in Setup. If Claude Code is not installed or not signed in yet, the panel itself says so and shows the next step (install command, then `claude auth login`), re-checking when you return to the tab. Untick it in Setup and the panel is hidden entirely.
 
 Ask uses **[Claude Code](https://claude.com/claude-code)**, which you install and sign in to yourself. No API key is needed or stored here, and your own Claude settings, memory and instructions are **not** used: the tutor is given only the project context described below.
 
@@ -151,6 +153,10 @@ Ask uses **[Claude Code](https://claude.com/claude-code)**, which you install an
 **Using it.** Pick a chapter, optionally tick **Search the whole book** or **Also include page(s)**, and ask. Answers stream in as Markdown with headings, tables and copyable code blocks, and cite files and pages (for example "section 3.5.3, p. 102, `CausalAttention` at `pkg/llms_from_scratch/ch03.py:52`"). Follow-up questions keep the conversation; **New conversation** starts fresh. Answers are sanitised before they are displayed.
 
 ![Ask panel](docs/screenshots/ask-answer.png)
+
+When Claude Code is not installed yet, the panel explains what to do instead:
+
+![Ask panel asking for Claude Code](docs/screenshots/ask-missing.png)
 
 **Refreshing the outline.** When the author's code changes, use **Refresh outline** on the Code page (it appears when the outline is out of date), or run `python server.py --refresh-outline`. **Update now** does it for you, and `./update.sh` refreshes the outline too.
 

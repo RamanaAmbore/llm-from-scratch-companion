@@ -3,6 +3,7 @@ pdfjs.GlobalWorkerOptions.workerSrc = "/static/vendor/pdfjs/pdf.worker.min.mjs";
 import { marked } from "/static/vendor/marked/marked.esm.js";
 import DOMPurify from "/static/vendor/dompurify/purify.es.mjs";
 
+import { renderClaude } from "/static/claude.js";
 const $ = (s) => document.querySelector(s);
 const el = (tag, attrs = {}, ...kids) => {
   const e = document.createElement(tag);
@@ -27,6 +28,7 @@ const savedLayout = JSON.parse(localStorage.getItem("layout") || "{}");
 const layout = { page: savedLayout.page === "code" || savedLayout.page === "learn" ? "code" : "read", collapseLeft: !!savedLayout.collapseLeft, collapseAsk: !!savedLayout.collapseAsk, split: Math.min(0.8, Math.max(0.2, Number(savedLayout.split) || 0.5)) };
 function applyLayout() {
   if (layout.collapseLeft && layout.collapseAsk) layout.collapseAsk = false;  // one panel always stays open
+  if (document.body.classList.contains("no-ask")) layout.collapseLeft = layout.collapseAsk = false;  // Ask switched off in Setup
   const b = document.body;
   b.classList.toggle("page-code", layout.page === "code");
   b.classList.toggle("page-read", layout.page === "read");
@@ -394,6 +396,7 @@ function chapterCard(c) {
 
   const nbRow = el("div", { class: "nbs" }, el("strong", {}, "Notebooks (your own copy, safe to edit):"));
   c.notebooks.forEach((n) => nbRow.append(el("button", { onclick: () => openNb(n.index) }, n.label)));
+  if (c.github) nbRow.append(el("a", { class: "btnlink gh", href: c.github, target: "_blank", rel: "noopener noreferrer", title: "This chapter's folder on the author's GitHub" }, "View on GitHub"));
 
   const srcRow = el("div", { class: "nbs" }, el("strong", {}, "Source code (read-only):"));
   (c.sources || []).forEach((f) => srcRow.append(el("button", { title: f.path, onclick: () => openSource(c, f) }, f.label)));
@@ -583,6 +586,7 @@ let srcChapter = null;
 async function openSource(chapter, file) {
   srcChapter = chapter;
   $("#src-title").textContent = file.path;
+  $("#src-gh").href = file.github || "https://github.com/rasbt/LLMs-from-scratch";
   $("#src-body").textContent = "Loading...";
   srcDialog.showModal();
   try {
@@ -601,3 +605,30 @@ $("#src-ask").onclick = () => {
   if (srcChapter) $("#ask-chapter").value = srcChapter.id;
   const q = $("#ask-input"); q.value = "Explain the code in " + $("#src-title").textContent + " in simple terms."; q.focus();
 };
+
+
+/* ------------------------------------------------------------ Ask panel: on only if enabled in Setup, and Claude Code ready */
+let askReady = false;
+async function loadFeatures() {
+  let f;
+  try { f = await api("/api/features"); } catch { return; }
+  document.body.classList.toggle("no-ask", !f.ask);
+  applyLayout();
+  if (!f.ask) return;
+  const need = $("#ask-need");
+  askReady = f.claude.state === "ready";
+  need.hidden = askReady;
+  $("#ask-log").hidden = !askReady; $("#ask-form").hidden = !askReady;
+  if (!askReady) {
+    need.replaceChildren();
+    const inner = document.createElement("div");
+    need.append(inner);
+    renderClaude(inner, f.claude, loadFeatures);
+    const note = document.createElement("p");
+    note.className = "muted small";
+    note.append("You can also turn the Ask panel off in ", Object.assign(document.createElement("a"), { href: "/setup", textContent: "Setup" }), ".");
+    need.append(note);
+  }
+}
+addEventListener("focus", () => { if (!askReady) loadFeatures(); });  // back from installing or signing in, in a terminal
+loadFeatures();

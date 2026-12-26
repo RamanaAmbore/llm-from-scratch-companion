@@ -1,3 +1,4 @@
+import { renderClaude } from "/static/claude.js";
 const $ = (s) => document.querySelector(s);
 const OFFLINE = "Cannot reach the dashboard. It may have been stopped or restarted. Reload this page, or run ./start.sh again.";
 const api = async (path, opts) => {
@@ -24,17 +25,19 @@ async function loadInfo() {
     row(info.uv, info.uv ? "uv (Python package manager)" : "uv is not installed", "Run ./setup.sh from the project folder; it installs uv."),
     row(info.freeGb >= 6, `Free disk space: ${info.freeGb} GB`, "About 6 GB is needed for the full install."),
     row(true, `Python used by the dashboard: ${info.python}`),
-    row(info.claude, info.claude ? "Claude Code is installed (for the Ask tab)" : "Claude Code not found (only needed for the Ask tab)", "Install it from claude.com/claude-code, then sign in by running: claude"),
     row(info.ollama, info.ollama ? "Ollama is installed (optional, chapter 7 scoring)" : "Ollama not found (optional, chapter 7 scoring)", "Optional: install from ollama.com, then run: ollama pull llama3"),
   );
-  $("#claude-state").textContent = info.claude ? "Claude Code found. If you have not signed in yet, run  claude  once in a terminal." : "Claude Code was not found. You can enable the Ask tab now and install it later.";
+  $("#book-path").value = info.bookPath || "";
+  $("#book-state").textContent = info.bookPath ? "Remembered: " + info.bookPath + ". Change it above, or leave it as it is." : "No book added yet.";
+  $("#authorRepoNote") && ($("#authorRepoNote").href = info.authorRepo);
+  checkClaude();
   $("#verified-sha").textContent = info.verified ? `(${info.verified})` : "";
   if (!info.verified) { const r = document.querySelector('input[name=upstream][value=verified]'); r.disabled = true; }
   const c = info.config;
   if (!document.querySelector(`input[name=upstream][value=${c.upstream}]`).disabled) document.querySelector(`input[name=upstream][value=${c.upstream}]`).checked = true;
   document.querySelector("input[name=extras]").checked = c.extras;
   document.querySelector("input[name=ask]").checked = c.ask;
-  if (info.ready) { $("#skip-link").hidden = false; $("#start-btn").textContent = "Apply changes"; }
+  if (info.ready) { $("#skip-link").hidden = false; $("#dash-link").hidden = false; $("#start-btn").textContent = "Apply changes"; }
   if (info.running) showProgress();
   return info;
 }
@@ -42,13 +45,21 @@ async function loadInfo() {
 $("#setup-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const f = new FormData(e.target);
-  const body = { upstream: f.get("upstream"), extras: f.has("extras"), ask: f.has("ask") };
+  const body = { upstream: f.get("upstream"), extras: f.has("extras"), ask: f.has("ask"), book: (f.get("book") || "").trim() };
   $("#form-error").hidden = true;
   try {
     await api("/api/setup/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     showProgress();
   } catch (err) { const el = $("#form-error"); el.textContent = err.message; el.hidden = false; }
 });
+
+async function checkClaude() {
+  const box = $("#claude-box");
+  try { renderClaude(box, await api("/api/claude/status"), checkClaude); }
+  catch (e) { box.textContent = e.message; }
+}
+$("input[name=ask]").addEventListener("change", (e) => { $("#claude-box").hidden = !e.target.checked; });
+addEventListener("focus", () => { if (!$("#claude-box").hidden && !$("#form-view").hidden) checkClaude(); });  // back from installing in a terminal
 
 let timer = null;
 function showProgress() {
@@ -77,4 +88,4 @@ async function pollStatus() {
 }
 $("#retry-btn").onclick = () => { $("#progress-view").hidden = true; $("#form-view").hidden = false; };
 
-loadInfo();
+loadInfo().then(() => { $("#claude-box").hidden = !$("input[name=ask]").checked; });

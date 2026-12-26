@@ -82,6 +82,7 @@
   <section id="ask-panel" aria-label="Ask questions">
     <div class="pane-head"><strong>Ask</strong><span class="muted">Claude answers about the code and the book</span><span class="grow"></span>
       <button id="collapse-ask" class="pane-toggle" title="Collapse Ask (the book takes the whole window)" aria-label="Collapse Ask">&raquo;</button></div>
+    <div id="ask-need" class="ask-need" hidden></div>
     <div id="ask-log" aria-live="polite">
       <div class="ask-empty" id="ask-empty">
         <h2>Ask about the book or the code</h2>
@@ -115,6 +116,7 @@
 <script type="module" src="/static/app.js"></script>
 <dialog id="src-dialog" aria-labelledby="src-title">
   <div class="src-head"><strong id="src-title"></strong><span class="grow"></span>
+    <a id="src-gh" class="btnlink" target="_blank" rel="noopener noreferrer" title="Open this file on the author's GitHub">View on GitHub</a>
     <button id="src-ask" title="Open the Ask panel with this file's chapter selected">Ask Claude about this file</button>
     <button id="src-close" aria-label="Close">Close</button></div>
   <pre id="src-body" tabindex="0"></pre>
