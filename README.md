@@ -118,7 +118,7 @@ Web links (`https://...`) are not supported: download the PDF you own first. Not
 
 #### Reading
 
-Load your PDF to read in the browser, with a contents list taken from the PDF itself, page navigation, zoom and text search. Your place is remembered. The book stays open next to Learn or Ask; hide either side whenever you want more room.
+Load your PDF to read in the browser, with a contents list taken from the PDF itself, page navigation, text search, and zoom. Pages fill the full width of the pane by default (**Fit**) and refit when you resize the window or hide the other pane; **+** and **-** zoom from there, and clicking the zoom label returns to **Fit**. Your place is remembered. The book stays open next to Learn or Ask; hide either side whenever you want more room.
 
 ![Book and Learn side by side](docs/screenshots/side-by-side.png)
 

@@ -56,7 +56,8 @@ const idb = () => new Promise((res, rej) => {
 const idbGet = async () => { const db = await idb(); return new Promise((res) => { const q = db.transaction("files").objectStore("files").get("book"); q.onsuccess = () => res(q.result); q.onerror = () => res(null); }); };
 const idbPut = async (buf) => { const db = await idb(); return new Promise((res) => { const t = db.transaction("files", "readwrite"); t.objectStore("files").put(buf, "book"); t.oncomplete = res; }); };
 
-let doc = null, pageNum = Number(localStorage.getItem("page") || 1), scale = Number(localStorage.getItem("scale") || 1.2), outline = [], rendering = false, pending = false;
+let lastWidth = 0;
+let doc = null, pageNum = Number(localStorage.getItem("page") || 1), zoom = Number(localStorage.getItem("zoom") || 1), outline = [], rendering = false, pending = false;
 
 async function openDoc(data) {
   doc = await pdfjs.getDocument({ data }).promise;
@@ -148,6 +149,10 @@ async function renderPage() {
   rendering = true;
   const page = await doc.getPage(pageNum);
   const dpr = window.devicePixelRatio || 1;
+  // fit the page to the full width of the pane, then apply the learner's zoom on top
+  const avail = Math.max(200, $("#canvas-wrap").clientWidth - 16);
+  const scale = (avail / page.getViewport({ scale: 1 }).width) * zoom;
+  lastWidth = $("#canvas-wrap").clientWidth;
   const vp = page.getViewport({ scale: scale * dpr });
   const c = $("#page-canvas");
   c.width = vp.width; c.height = vp.height;
@@ -155,8 +160,8 @@ async function renderPage() {
   await page.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
   $("#page-input").value = pageNum;
   if (!askRangeManual) { $("#ask-from").value = pageNum; $("#ask-to").value = pageNum; }
-  $("#zoom-label").textContent = Math.round(scale * 100 / 1.2) + "%";
-  localStorage.setItem("page", pageNum); localStorage.setItem("scale", scale);
+  $("#zoom-label").textContent = zoom === 1 ? "Fit" : Math.round(zoom * 100) + "%";
+  localStorage.setItem("page", pageNum); localStorage.setItem("zoom", zoom);
   $("#canvas-wrap").scrollTop = 0;
   rendering = false;
   if (pending) { pending = false; renderPage(); }
@@ -166,8 +171,10 @@ const goto = (n) => { if (!doc) return; pageNum = Math.min(Math.max(1, n), doc.n
 $("#prev").onclick = () => goto(pageNum - 1);
 $("#next").onclick = () => goto(pageNum + 1);
 $("#page-input").onchange = (e) => goto(Number(e.target.value));
-$("#zoom-in").onclick = () => { scale = Math.min(3, scale + 0.2); renderPage(); };
-$("#zoom-out").onclick = () => { scale = Math.max(0.5, scale - 0.2); renderPage(); };
+$("#zoom-in").onclick = () => { zoom = Math.min(3, Math.round((zoom + 0.15) * 100) / 100); renderPage(); };
+$("#zoom-out").onclick = () => { zoom = Math.max(0.5, Math.round((zoom - 0.15) * 100) / 100); renderPage(); };
+$("#zoom-label").onclick = () => { zoom = 1; renderPage(); };  // back to full width
+new ResizeObserver(() => { if (doc && Math.abs($("#canvas-wrap").clientWidth - lastWidth) > 2) renderPage(); }).observe($("#canvas-wrap"));
 $("#toc-btn").onclick = () => { $("#toc").hidden = !$("#toc").hidden; };
 document.addEventListener("keydown", (e) => {
   if (["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName) || e.target.closest("#work-panel") || document.body.classList.contains("hide-read")) return;
