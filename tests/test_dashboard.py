@@ -334,3 +334,27 @@ def test_source_viewer_serves_only_author_py_and_md_files():
         with pytest.raises(HTTPException) as e:
             server.source_file(bad)
         assert e.value.status_code in (400, 404), bad
+
+
+# --------------------------------------------------------------- reading position
+def test_reading_position_is_remembered_per_book(tmp_path, monkeypatch):
+    import asyncio
+    pdf = tmp_path / "b.pdf"
+    pdf.write_bytes(b"%PDF-1.4 test")
+    monkeypatch.setattr(server, "READING_POSITION", tmp_path / "pos.json")
+    monkeypatch.setattr(server, "RUNS", tmp_path)
+    monkeypatch.setattr(server, "_find_book", lambda: pdf)
+
+    class Req:
+        def __init__(self, body): self._b = body
+        async def json(self): return self._b
+
+    assert server._saved_position(pdf) is None
+    asyncio.run(server.book_position(Req({"page": 42, "zoom": 1.15})))
+    assert server._saved_position(pdf) == {"page": 42, "zoom": 1.15}
+    other = tmp_path / "c.pdf"
+    other.write_bytes(b"%PDF-1.4 another, bigger book")
+    assert server._saved_position(other) is None
+    for bad in ({"page": 0}, {"page": "x"}, {"page": 5, "zoom": 9}, {}):
+        with pytest.raises(HTTPException):
+            asyncio.run(server.book_position(Req(bad)))

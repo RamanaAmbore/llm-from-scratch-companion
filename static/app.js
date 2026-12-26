@@ -130,6 +130,7 @@ async function loadBook() {
     status = await api("/api/book/status");
     if (status.found) {
       const buf = await (await fetch("/api/book")).arrayBuffer();
+      if (status.position) { pageNum = status.position.page; zoom = status.position.zoom || 1; }  // resume where you stopped
       setNoBook(false);
       showBookLocation(status);
       return openDoc(buf);
@@ -209,7 +210,12 @@ function showCurrent() {
   if (!askRangeManual) { $("#ask-from").value = pageNum; $("#ask-to").value = pageNum; }
   $("#zoom-label").textContent = zoom === 1 ? "Fit" : Math.round(zoom * 100) + "%";
   localStorage.setItem("page", pageNum); localStorage.setItem("zoom", zoom);
+  clearTimeout(saveTimer); saveTimer = setTimeout(savePosition, 600);
 }
+// Also kept by the dashboard itself, so it survives a different browser or cleared browser data.
+let saveTimer = 0;
+const savePosition = () => { if (doc) fetch("/api/book/position", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ page: pageNum, zoom }) }).catch(() => {}); };
+addEventListener("pagehide", () => { if (doc) navigator.sendBeacon("/api/book/position", new Blob([JSON.stringify({ page: pageNum, zoom })], { type: "application/json" })); });
 const scrollToPage = (n) => { const box = pageEls[n - 1]; if (box) wrapEl.scrollTop = box.offsetTop - 8; };
 
 // Build (or rebuild) the column. Called on open, zoom, and when the pane width changes.

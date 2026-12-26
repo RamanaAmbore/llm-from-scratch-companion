@@ -1031,12 +1031,55 @@ def open_notebook(chapter_id: str, index: int):
 
 
 # ---------------------------------------------------------------- book
+READING_POSITION = RUNS / "reading-position.json"   # where the learner stopped reading, per book
+
+
+def _book_key(b):
+    try:
+        return f"{b.resolve()}|{b.stat().st_size}"
+    except OSError:
+        return None
+
+
+def _saved_position(b):
+    try:
+        data = json.loads(READING_POSITION.read_text())
+    except (OSError, ValueError):
+        return None
+    pos = data.get(_book_key(b)) if isinstance(data, dict) and b else None
+    return pos if isinstance(pos, dict) else None
+
+
 @app.get("/api/book/status")
 def book_status():
     b = _find_book()
     where, exists = _remembered_location()
     return {"found": b is not None, "name": b.name if b else None, "path": str(b) if b else None,
-            "missing": str(where) if where and not exists else None}
+            "missing": str(where) if where and not exists else None, "position": _saved_position(b) if b else None}
+
+
+@app.post("/api/book/position")
+async def book_position(request: Request):
+    """Remember the page (and zoom) where the learner stopped, so reopening the dashboard resumes there."""
+    b = _find_book()
+    if not b:
+        raise HTTPException(404, "No book yet.")
+    body = await request.json()
+    try:
+        page, zoom = int(body["page"]), float(body.get("zoom", 1))
+    except (KeyError, TypeError, ValueError):
+        raise HTTPException(400, "Send a page number.")
+    if not (1 <= page <= 100000 and 0.5 <= zoom <= 3):
+        raise HTTPException(400, "Page or zoom out of range.")
+    try:
+        data = json.loads(READING_POSITION.read_text())
+        data = data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        data = {}
+    data[_book_key(b)] = {"page": page, "zoom": zoom}
+    RUNS.mkdir(exist_ok=True)
+    READING_POSITION.write_text(json.dumps(data))
+    return {"ok": True}
 
 
 MAX_BOOK_BYTES = 300 * 1024 * 1024
