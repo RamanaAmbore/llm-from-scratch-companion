@@ -402,3 +402,7 @@ body.collapse-left main { grid-template-columns: 40px minmax(0, 1fr); } body.col
 .menubar .pane-toggle:hover:not(:disabled) { background: var(--accent-soft); border-color: var(--line-strong); color: var(--accent); }
 body.collapse-left #collapse-left, body.collapse-ask #collapse-ask { display: none; }
 #learn-panel { padding-top: 14px; }
+
+/* raised edge under the menu bar, same bevel as the divider between the panels */
+.menubar { position: relative; z-index: 3; border-bottom: 1px solid #b4c8cc; box-shadow: 0 1px 0 #fff, 0 3px 7px -1px rgba(16,42,48,.22); }
+#splitter { background: linear-gradient(90deg, #dfe9eb 0%, #b4c8cc 45%, #b4c8cc 55%, #dfe9eb 100%); }
