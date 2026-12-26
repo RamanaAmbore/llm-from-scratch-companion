@@ -442,3 +442,6 @@ body.page-read:not(.no-book):not(.collapse-left) .menubar .toolbar { display: fl
 
 /* the single collapse/restore button stays visible in every layout */
 body.collapse-left #collapse-toggle, body.collapse-ask #collapse-toggle { display: inline-block; visibility: visible; }
+
+/* PDF controls are right-aligned, leaving a gap after the Read / Code items */
+.menubar .toolbar { margin-left: 0; margin-right: 6px; padding-left: 12px; }
