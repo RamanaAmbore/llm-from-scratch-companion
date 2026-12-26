@@ -458,3 +458,10 @@ body.collapse-left #rail-left, body.collapse-ask #rail-ask, .rail { display: non
 
 /* no vertical line before Contents */
 .menubar .toolbar { border-left: 0; padding-left: 0; }
+
+/* Claude's answers use the full width of the Ask panel */
+.msg { max-width: none; margin-left: 0; margin-right: 0; }
+.msg.bot .bubble { width: 100%; }
+.msg.user .bubble { max-width: 92%; }
+.md pre, .md table { max-width: 100%; }
+.md table { display: block; overflow-x: auto; }
