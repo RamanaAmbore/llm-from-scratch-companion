@@ -1,0 +1,13 @@
+# Added for running the test suites (pkg/ tests and bonus-folder tests)
+pytest >= 8.0                  # all tests
+tokenizers >= 0.22.0, < 1      # ch02 bonus; Qwen3/Llama3 tests (1.0.x removed Tokenizer.token_to_id)
+safetensors >= 0.6.2           # ch05 weight loading; Qwen3/Llama3 tests
+huggingface_hub >= 0.34.4      # ch05 bonus: downloading weights/tokenizers
+transformers >= 5.0.0          # ch05 bonus model-comparison tests
+nbformat >= 5.9                # ch05 bonus notebook tests
+sentencepiece >= 0.1.99        # ch05 bonus (Llama tokenizer)
+thop                           # ch04/ch05 bonus FLOPs counting
+scikit-learn >= 1.3.1          # ch06 bonus
+blobfile >= 3.0.0              # ch05 bonus tokenizers
+requests                       # downloads
+nbval >= 0.11             # run the summary notebooks top to bottom (as the author does in CI)

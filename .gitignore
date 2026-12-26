@@ -1,0 +1,22 @@
+# The book is copyrighted (Manning / Sebastian Raschka). Never commit it.
+*.pdf
+!static/vendor/**/*.pdf
+book/
+
+# Author's code is cloned by setup.sh from https://github.com/rasbt/LLMs-from-scratch
+LLMs-from-scratch/
+
+# Learner's own work, run outputs and history
+my-work/
+runs/
+config.json
+
+# Environments and tooling
+.venv/
+.idea/
+.vscode/
+.DS_Store
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/

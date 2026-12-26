@@ -1,0 +1,277 @@
+{
+  "stages": {
+    "1": "Stage 1: Build the foundations",
+    "2": "Stage 2: Pretrain a foundation model",
+    "3": "Stage 3: Finetune the model"
+  },
+  "chapters": [
+    {
+      "id": "ch02",
+      "stage": "1",
+      "number": 2,
+      "title": "Working with text data",
+      "learn": "Turn raw text into token IDs, build input/target pairs with a sliding window, and create embeddings.",
+      "notebooks": [
+        {
+          "label": "Main notebook",
+          "path": "ch02/01_main-chapter-code/ch02.ipynb"
+        },
+        {
+          "label": "Dataloader summary",
+          "path": "ch02/01_main-chapter-code/dataloader.ipynb"
+        },
+        {
+          "label": "Exercise solutions",
+          "path": "ch02/01_main-chapter-code/exercise-solutions.ipynb"
+        }
+      ],
+      "tests": [
+        {
+          "label": "Chapter checks (tokenizer, dataloader)",
+          "cwd": "ch02/01_main-chapter-code",
+          "args": [
+            "tests/test_ch02_chapter.py"
+          ]
+        },
+        {
+          "label": "Library checks",
+          "cwd": "ch02/01_main-chapter-code",
+          "args": [
+            "pkg/llms_from_scratch/tests/test_ch02.py"
+          ]
+        },
+        {
+          "label": "Run the dataloader notebook top to bottom",
+          "cwd": "ch02/01_main-chapter-code",
+          "args": [
+            "--nbval",
+            "ch02/01_main-chapter-code/dataloader.ipynb"
+          ]
+        }
+      ],
+      "tries": [
+        "Change max_length and stride in the dataloader. How does the number of training samples change?",
+        "Encode a word that is not in English. How many tokens does it become?",
+        "Set stride smaller than max_length and compare the input and target batches."
+      ]
+    },
+    {
+      "id": "ch03",
+      "stage": "1",
+      "number": 3,
+      "title": "Coding attention mechanisms",
+      "learn": "Build self-attention, causal masking and multi-head attention step by step.",
+      "notebooks": [
+        {
+          "label": "Main notebook",
+          "path": "ch03/01_main-chapter-code/ch03.ipynb"
+        },
+        {
+          "label": "Multi-head attention summary",
+          "path": "ch03/01_main-chapter-code/multihead-attention.ipynb"
+        },
+        {
+          "label": "Exercise solutions",
+          "path": "ch03/01_main-chapter-code/exercise-solutions.ipynb"
+        }
+      ],
+      "tests": [
+        {
+          "label": "Chapter checks (attention shapes, causality)",
+          "cwd": "ch03/01_main-chapter-code",
+          "args": [
+            "tests/test_ch03_chapter.py"
+          ]
+        },
+        {
+          "label": "Library checks",
+          "cwd": "ch03/01_main-chapter-code",
+          "args": [
+            "pkg/llms_from_scratch/tests/test_ch03.py"
+          ]
+        },
+        {
+          "label": "Run the multi-head attention notebook top to bottom",
+          "cwd": "ch03/01_main-chapter-code",
+          "args": [
+            "--nbval",
+            "ch03/01_main-chapter-code/multihead-attention.ipynb"
+          ]
+        }
+      ],
+      "tries": [
+        "Print the attention weights before and after the causal mask. What happens to the upper triangle?",
+        "Change num_heads (it must divide d_out). Does the output shape change?",
+        "Raise dropout to 0.5 and compare two forward passes in train mode."
+      ]
+    },
+    {
+      "id": "ch04",
+      "stage": "1",
+      "number": 4,
+      "title": "Implementing a GPT model from scratch",
+      "learn": "Assemble layer norm, GELU, feed-forward, residual connections and transformer blocks into GPT-2, and generate text.",
+      "notebooks": [
+        {
+          "label": "Main notebook",
+          "path": "ch04/01_main-chapter-code/ch04.ipynb"
+        },
+        {
+          "label": "Exercise solutions",
+          "path": "ch04/01_main-chapter-code/exercise-solutions.ipynb"
+        }
+      ],
+      "tests": [
+        {
+          "label": "Chapter check (untrained model generates text)",
+          "cwd": "ch04/01_main-chapter-code",
+          "args": [
+            "tests.py"
+          ]
+        },
+        {
+          "label": "Library checks",
+          "cwd": "ch04/01_main-chapter-code",
+          "args": [
+            "pkg/llms_from_scratch/tests/test_ch04.py"
+          ]
+        }
+      ],
+      "tries": [
+        "Count the parameters of the 124M model, then change n_layers and emb_dim and recount.",
+        "Remove the residual (shortcut) connections and look at the gradients per layer.",
+        "Generate text from the untrained model twice. Why is it gibberish?"
+      ]
+    },
+    {
+      "id": "ch05",
+      "stage": "2",
+      "number": 5,
+      "title": "Pretraining on unlabeled data",
+      "learn": "Compute the loss, write the training loop, add temperature and top-k sampling, and load OpenAI's GPT-2 weights.",
+      "notebooks": [
+        {
+          "label": "Main notebook",
+          "path": "ch05/01_main-chapter-code/ch05.ipynb"
+        },
+        {
+          "label": "Exercise solutions",
+          "path": "ch05/01_main-chapter-code/exercise-solutions.ipynb"
+        }
+      ],
+      "tests": [
+        {
+          "label": "Chapter check (tiny training run)",
+          "cwd": "ch05/01_main-chapter-code",
+          "args": [
+            "tests.py"
+          ]
+        },
+        {
+          "label": "Library checks",
+          "cwd": "ch05/01_main-chapter-code",
+          "args": [
+            "pkg/llms_from_scratch/tests/test_ch05.py",
+            "pkg/llms_from_scratch/tests/test_generate.py"
+          ]
+        }
+      ],
+      "notes": "The notebook downloads GPT-2 weights (hundreds of MB to a few GB) the first time you load them. Pretraining on the small text sample takes minutes on a laptop.",
+      "tries": [
+        "Train for more epochs and watch training versus validation loss. When does it start to overfit?",
+        "Change temperature and top_k in generation. How does the text change?",
+        "Load the pretrained GPT-2 weights and compare its output with your own trained model."
+      ]
+    },
+    {
+      "id": "ch06",
+      "stage": "3",
+      "number": 6,
+      "title": "Finetuning for classification",
+      "learn": "Replace the output head and finetune GPT-2 to classify SMS messages as spam or not spam.",
+      "notebooks": [
+        {
+          "label": "Main notebook",
+          "path": "ch06/01_main-chapter-code/ch06.ipynb"
+        },
+        {
+          "label": "Load the finetuned model",
+          "path": "ch06/01_main-chapter-code/load-finetuned-model.ipynb"
+        },
+        {
+          "label": "Exercise solutions",
+          "path": "ch06/01_main-chapter-code/exercise-solutions.ipynb"
+        }
+      ],
+      "tests": [
+        {
+          "label": "Library checks",
+          "cwd": "runs/ch06",
+          "args": [
+            "pkg/llms_from_scratch/tests/test_ch06.py"
+          ]
+        }
+      ],
+      "quick": {
+        "label": "Quick run (tiny model, tests the whole pipeline)",
+        "cwd": "runs/ch06",
+        "script": "ch06/01_main-chapter-code/gpt_class_finetune.py",
+        "args": [
+          "--test_mode"
+        ],
+        "est": "under a minute (downloads a small dataset once)"
+      },
+      "notes": "The full finetuning run needs the pretrained GPT-2 weights and takes several minutes. The quick run uses a tiny model to check that everything works.",
+      "tries": [
+        "Finetune only the last transformer block plus the head, then also the final layer norm. Compare accuracy.",
+        "Classify your own messages with the finetuned model.",
+        "Unfreeze all layers and compare accuracy and training time."
+      ]
+    },
+    {
+      "id": "ch07",
+      "stage": "3",
+      "number": 7,
+      "title": "Finetuning to follow instructions",
+      "learn": "Format an instruction dataset, finetune GPT-2 to follow instructions, and evaluate responses.",
+      "notebooks": [
+        {
+          "label": "Main notebook",
+          "path": "ch07/01_main-chapter-code/ch07.ipynb"
+        },
+        {
+          "label": "Load the finetuned model",
+          "path": "ch07/01_main-chapter-code/load-finetuned-model.ipynb"
+        },
+        {
+          "label": "Exercise solutions",
+          "path": "ch07/01_main-chapter-code/exercise-solutions.ipynb"
+        }
+      ],
+      "tests": [
+        {
+          "label": "Library checks",
+          "cwd": "runs/ch07",
+          "args": [
+            "pkg/llms_from_scratch/tests/test_ch07.py"
+          ]
+        }
+      ],
+      "quick": {
+        "label": "Quick run (tiny model, tests the whole pipeline)",
+        "cwd": "runs/ch07",
+        "script": "ch07/01_main-chapter-code/gpt_instruction_finetuning.py",
+        "args": [
+          "--test_mode"
+        ],
+        "est": "under a minute (downloads the instruction dataset once)"
+      },
+      "notes": "Scoring responses uses Ollama (optional). Install it from ollama.com and run 'ollama pull llama3'. Full finetuning of the medium model is slow on a laptop.",
+      "tries": [
+        "Change the prompt format (Alpaca style versus Phi-3 style) and compare responses.",
+        "Mask the instruction tokens in the loss. Does response quality change?",
+        "Write five instructions of your own and read the model's answers."
+      ]
+    }
+  ]
+}

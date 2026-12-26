@@ -1,0 +1,165 @@
+# Companion tests for the dashboard's server logic (no network, no Claude usage: `claude` is faked).
+import json
+import stat
+import sys
+from pathlib import Path
+
+import pytest
+from fastapi import HTTPException
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+import server  # noqa: E402
+
+
+def test_every_chapter_references_existing_files():
+    for c in server.CFG["chapters"]:
+        for nb in c["notebooks"]:
+            assert (server.CODE / nb["path"]).is_file(), nb["path"]
+        for t in c["tests"]:
+            for a in t["args"]:
+                if not a.startswith("--"):
+                    assert (server.CODE / a).exists() or (server.ROOT / a).exists() or (server.CODE / t["cwd"] / a).exists(), a
+
+
+def test_requirements_cover_all_chapters():
+    base = server.requirements_for({"extras": False})
+    extra = server.requirements_for({"extras": True})
+    names = lambda lines: {server._req_name(x) for x in lines}  # noqa: E731
+    assert any(n.startswith("tensorflow") for n in names(base))  # chapters 5-7 always supported
+    assert {"torch", "tiktoken", "jupyterlab", "pytest"} <= names(base)
+    assert "transformers" not in names(base) and "transformers" in names(extra)
+
+
+@pytest.mark.parametrize("bad", [
+    None, {}, {"extras": "yes", "upstream": "latest", "ask": True},
+        {"extras": True, "upstream": "../../etc", "ask": True},
+])
+def test_setup_form_rejects_bad_values(bad):
+    with pytest.raises(HTTPException):
+        server.validate_setup(bad)
+
+
+def test_setup_form_accepts_good_values():
+    good = {"extras": False, "upstream": "verified", "ask": True}
+    assert server.validate_setup(good) == good
+
+
+def test_prompt_validation():
+    for bad in [{}, {"question": ""}, {"question": "x" * 9000}, {"question": "hi", "chapter": "nope"},
+                {"question": "hi", "session": "../../x"}, {"question": "hi", "pages": [{"page": 1}]},
+                {"question": "hi", "pages": [{"page": i, "text": "t"} for i in range(1, 30)]},
+                {"question": "hi", "pages": [{"page": 1, "text": "x" * 70000}]}]:
+        with pytest.raises(HTTPException):
+            server.build_prompt(bad)
+
+
+def test_prompt_contents():
+    prompt, session = server.build_prompt({"question": "What is attention?", "chapter": "ch03",
+                                           "session": "0c2605f4-7d9a-4f2b-bed9-872cdab79b91",
+                                           "pages": [{"page": 72, "text": "some page text"}]})
+    assert "Chapter 3" in prompt and "ch03/01_main-chapter-code/ch03.ipynb" in prompt
+    assert "--- book page 72 ---" in prompt and "some page text" in prompt
+    assert prompt.rstrip().endswith("What is attention?") and session.startswith("0c2605f4")
+
+
+def test_tutor_context_is_generated_from_the_real_checkout():
+    ctx = server.tutor_context()
+    assert "Chapter 4" in ctx and "gpt.py" in ctx and "llms_from_scratch" in ctx
+
+
+def _fake_claude(tmp_path, lines):
+    script = tmp_path / "claude"
+    script.write_text("#!/usr/bin/env python3\nimport sys\nsys.stdin.read()\n" +
+                      "".join(f"print({json.dumps(json.dumps(l))})\n" for l in lines))
+    script.chmod(script.stat().st_mode | stat.S_IEXEC)
+    return str(script)
+
+
+def test_ask_events_stream_mapping(tmp_path, monkeypatch):
+    stream = [
+        {"type": "system", "subtype": "init", "session_id": "abc12345"},
+        {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Read", "input": {"file_path": str(server.CODE / "ch03/x.py")}}]}},
+        {"type": "stream_event", "event": {"type": "content_block_start", "content_block": {"type": "text"}}},
+        {"type": "stream_event", "event": {"type": "content_block_delta", "delta": {"type": "text_delta", "text": "Hello"}}},
+        {"type": "result", "subtype": "success", "is_error": False, "result": "Hello"},
+    ]
+    monkeypatch.setattr(server, "_claude_bin", lambda: _fake_claude(tmp_path, stream))
+    ev = list(server.ask_events("q", None))
+    assert [e["t"] for e in ev] == ["session", "tool", "block", "delta", "done"]
+    assert ev[1]["detail"] == "ch03/x.py" and ev[3]["text"] == "Hello"
+
+
+def test_ask_events_reports_not_signed_in(tmp_path, monkeypatch):
+    stream = [{"type": "result", "subtype": "success", "is_error": True, "result": "Not logged in · Please run /login"}]
+    monkeypatch.setattr(server, "_claude_bin", lambda: _fake_claude(tmp_path, stream))
+    ev = list(server.ask_events("q", None))
+    assert ev[-1]["t"] == "error" and "signed in" in ev[-1]["message"]
+
+
+def test_ask_events_without_claude_installed(monkeypatch):
+    monkeypatch.setattr(server, "_claude_bin", lambda: None)
+    ev = list(server.ask_events("q", None))
+    assert ev[0]["t"] == "error" and "not installed" in ev[0]["message"]
+
+
+def test_host_header_guard_and_fixed_commands():
+    # the only runnable actions are the ones named in chapters.json
+    for cid, c in server.CHAPTERS.items():
+        for action in ("tests", "quick"):
+            if action == "quick" and not c.get("quick"):
+                continue
+            assert server._commands(c, action)
+    with pytest.raises(HTTPException):
+        server._commands(server.CHAPTERS["ch02"], "quick")
+
+
+import outline as outline_lib  # noqa: E402
+
+
+def test_code_outline_is_stored_and_from_real_files():
+    text = server.code_outline()  # reads CODE_OUTLINE.md (creates it if missing)
+    assert server.OUTLINE_FILE.exists()
+    assert "class GPTModel" in text and "class MultiHeadAttention" in text and "Bonus folders" in text
+    assert "pkg/llms_from_scratch" in text
+    assert "\\n" not in text  # real newlines, not escaped ones
+    assert outline_lib.outline_commit(text)
+
+
+def test_notebook_sections_use_the_books_numbers():
+    secs = outline_lib.code_sections(server.CODE, server.CFG["chapters"])
+    assert "class CausalAttention" in secs["3.5.3"]["defs"]
+    assert secs["3.5.3"]["nb"] == "ch03/01_main-chapter-code/ch03.ipynb"
+    assert any("GPTModel" in d for d in secs["4.6"]["defs"]) or any("GPTModel" in d for d in secs["4.7"]["defs"])
+
+
+def test_book_code_map_links_pdf_sections_to_code():
+    secs = outline_lib.code_sections(server.CODE, server.CFG["chapters"])
+    pdf = ("# Contents\n\n3 Coding attention mechanisms (page 72)\n"
+           "  3.5.3 Implementing a compact causal attention class (page 102)\n  9.9 Not in the code (page 300)\n")
+    text = outline_lib.book_code_map(pdf, secs, server.CFG["chapters"])
+    assert "Chapter 3 Coding attention mechanisms (book p. 72) -> ch03/01_main-chapter-code/" in text
+    assert "3.5.3 Implementing a compact causal attention class (book p. 102) -> ch03/01_main-chapter-code/ch03.ipynb, cell" in text
+    assert "class CausalAttention" in text and "9.9" not in text and "1 sections matched" in text
+
+
+def test_prompt_uses_the_stored_book_map(tmp_path, monkeypatch):
+    (tmp_path / "outline.md").write_text("# Contents\n\n3 Coding attention mechanisms (page 72)\n")
+    (tmp_path / "book-code-map.md").write_text("# Book to code map\n- 3.5.3 Causal attention (book p. 102) -> ch03.ipynb, cell 87\n")
+    monkeypatch.setattr(server, "INDEX_DIR", tmp_path)
+    first, _ = server.build_prompt({"question": "Explain masking"}, use_book=True)
+    assert "pages/pNNNN.txt" in first and "Coding attention mechanisms (page 72)" in first and "3.5.3 Causal attention (book p. 102)" in first
+    follow, _ = server.build_prompt({"question": "More", "session": "abc12345"}, use_book=True)
+    assert "Coding attention mechanisms (page 72)" not in follow  # outline and map are sent once per conversation
+    none, _ = server.build_prompt({"question": "No book"}, use_book=False)
+    assert "pages/pNNNN.txt" not in none
+
+
+def test_published_outline_contains_no_book_material():
+    text = server.OUTLINE_FILE.read_text()
+    assert "(page " not in text and "book p." not in text and "viewer page" not in text
+
+
+def test_gitignore_keeps_book_material_out_of_the_repo():
+    lines = {ln.strip() for ln in (ROOT / ".gitignore").read_text().splitlines()}
+    assert {"*.pdf", "book/", "runs/", "my-work/", "LLMs-from-scratch/", "config.json"} <= lines

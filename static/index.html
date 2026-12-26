@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Build a Large Language Model: learning companion (book by Sebastian Raschka)</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 rx=%273%27 fill=%27%232455c3%27/%3E%3Ctext x=%278%27 y=%2712%27 font-size=%2711%27 text-anchor=%27middle%27 fill=%27white%27 font-family=%27sans-serif%27%3EL%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body class="view-learn">
+<header class="site-head">
+  <a class="brand" href="/" title="Learning companion home">
+    <span class="logo" aria-hidden="true"><svg viewBox="0 0 32 32" width="34" height="34"><rect width="32" height="32" rx="8" fill="#fff" fill-opacity=".14"/><path d="M7 22V10m0 12h6M16 22V10l4 8 4-8v12" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+    <span class="titles">
+      <span class="title">Build a Large Language Model <em>(From Scratch)</em></span>
+      <span class="byline">Learning companion <i>for the book by</i> <b>Sebastian Raschka</b> <i>&middot; unofficial</i></span>
+    </span>
+  </a>
+  <nav>
+    <button data-view="read" class="tab">Read</button>
+    <button data-view="learn" class="tab">Learn</button>
+    <button data-view="ask" class="tab">Ask</button>
+    <span class="sep"></span>
+    <button data-view="split" class="tab" title="Book and code side by side">Read + Learn</button>
+    <button data-view="splitask" class="tab" title="Book and questions side by side">Read + Ask</button>
+    <a class="gear" href="/setup" title="Change setup">Setup</a>
+  </nav>
+</header>
+
+<main>
+  <section id="read-panel" aria-label="Read the book">
+    <div class="toolbar">
+      <button id="toc-btn" title="Contents">Contents</button>
+      <button id="prev" title="Previous page">&larr;</button>
+      <label>Page <input id="page-input" type="number" min="1" value="1"> / <span id="page-count">-</span></label>
+      <button id="next" title="Next page">&rarr;</button>
+      <button id="zoom-out" title="Zoom out">&minus;</button>
+      <span id="zoom-label">100%</span>
+      <button id="zoom-in" title="Zoom in">+</button>
+      <input id="search" type="search" placeholder="Search the book">
+      <button id="search-next">Find next</button>
+      <span id="search-status" class="muted"></span>
+    </div>
+    <div class="reader">
+      <aside id="toc" hidden></aside>
+      <div id="canvas-wrap">
+        <div id="no-book" hidden>
+          <h2>Add your copy of the book</h2>
+          <p>This project does not include the book (it is copyrighted). Choose the PDF you own. It stays on your computer.</p>
+          <label class="primary file-btn">Choose your PDF<input id="pdf-file" type="file" accept="application/pdf" hidden></label>
+          <p class="muted">Or put it in the <code>book/</code> folder next to this project and reload.</p>
+        </div>
+        <canvas id="page-canvas"></canvas>
+      </div>
+    </div>
+  </section>
+
+  <section id="learn-panel" aria-label="Run the code">
+    <div id="health-box">
+      <div class="row"><h2>Is my setup OK?</h2><button id="health-refresh">Re-check</button></div>
+      <div id="health"></div>
+    </div>
+    <div id="sync-box" class="card"><div class="row"><div id="sync-msg">Checking the author's repo...</div><button id="sync-btn" hidden>Update now</button></div>
+      <div class="row"><div id="outline-msg" class="muted"></div><button id="outline-btn" hidden>Refresh outline</button></div></div>
+    <div id="chapters"></div>
+    <p class="muted foot">
+      Unofficial companion to <em>Build a Large Language Model (From Scratch)</em> by Sebastian Raschka.
+      Code: <a href="https://github.com/rasbt/LLMs-from-scratch" target="_blank" rel="noreferrer">rasbt/LLMs-from-scratch</a> (Apache 2.0).
+      Book: <a href="https://www.manning.com/books/build-a-large-language-model-from-scratch" target="_blank" rel="noreferrer">Manning</a>.
+    </p>
+  </section>
+  <section id="ask-panel" aria-label="Ask questions">
+    <div id="ask-log" aria-live="polite">
+      <div class="ask-empty" id="ask-empty">
+        <h2>Ask about the book or the code</h2>
+        <p class="muted">Claude reads the chapter's code for you and can use the book pages you include. Try:</p>
+        <div class="chips">
+          <button class="chip">Explain causal masking in simple terms</button>
+          <button class="chip">Why do we divide by the square root of d_out?</button>
+          <button class="chip">Walk me through the GPTModel forward pass</button>
+        </div>
+      </div>
+    </div>
+    <form id="ask-form">
+      <div class="ask-ctx">
+        <label>Chapter <select id="ask-chapter"><option value="">(none)</option></select></label>
+        <label class="inline" title="Claude searches an index of your PDF that is kept on this computer"><input type="checkbox" id="ask-book" checked> Search the whole book</label>
+        <label class="inline"><input type="checkbox" id="ask-pages"> Also include page(s)
+          <input type="number" id="ask-from" min="1" value="1"> to <input type="number" id="ask-to" min="1" value="1"></label>
+        <span class="muted" id="ask-ctx-note"></span>
+        <button type="button" id="ask-clear">New conversation</button>
+      </div>
+      <div class="ask-row">
+        <textarea id="ask-input" rows="3" placeholder="Ask a question. Enter to send, Shift+Enter for a new line."></textarea>
+        <button type="submit" class="primary" id="ask-send">Ask</button>
+      </div>
+      <p class="muted ask-foot">Your question, plus any book text Claude finds or you include, goes to Claude through your own Claude Code sign-in. Claude can only read the author's code and the text index of your book, and cannot change anything.</p>
+    </form>
+  </section>
+</main>
+
+<script type="module" src="/static/app.js"></script>
+</body>
+</html>

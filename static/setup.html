@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Set up: Build a Large Language Model learning companion</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 rx=%273%27 fill=%27%232455c3%27/%3E%3Ctext x=%278%27 y=%2712%27 font-size=%2711%27 text-anchor=%27middle%27 fill=%27white%27 font-family=%27sans-serif%27%3EL%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body class="setup-page">
+<header class="site-head">
+  <a class="brand" href="/" title="Learning companion home">
+    <span class="logo" aria-hidden="true"><svg viewBox="0 0 32 32" width="34" height="34"><rect width="32" height="32" rx="8" fill="#fff" fill-opacity=".14"/><path d="M7 22V10m0 12h6M16 22V10l4 8 4-8v12" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+    <span class="titles">
+      <span class="title">Build a Large Language Model <em>(From Scratch)</em></span>
+      <span class="byline">Learning companion <i>for the book by</i> <b>Sebastian Raschka</b> <i>&middot; unofficial</i></span>
+    </span>
+  </a>
+  <nav><a class="gear light" href="/">Dashboard</a></nav>
+</header>
+
+<main class="setup-main">
+  <section id="form-view">
+    <h2>Let's set things up</h2>
+    <p class="muted">This installs everything for chapters 2 to 7 (about 3 GB, including PyTorch and TensorFlow). Answer a few questions, then press <strong>Start setup</strong>. Nothing is installed until you do. You can come back to this page later to change your choices.</p>
+
+    <form id="setup-form">
+      <fieldset>
+        <legend>1. Which version of the author's code?</legend>
+        <label class="opt"><input type="radio" name="upstream" value="latest" checked>
+          <span><strong>Latest from GitHub (recommended)</strong><br><span class="muted">Always current with Sebastian Raschka's repository, including bug fixes.</span></span></label>
+        <label class="opt"><input type="radio" name="upstream" value="verified">
+          <span><strong>The version this dashboard was last verified with</strong> <span id="verified-sha" class="muted"></span><br><span class="muted">Most predictable if something changed upstream.</span></span></label>
+      </fieldset>
+
+      <fieldset>
+        <legend>2. Extra libraries for the author's bonus tests <span class="muted">(optional)</span></legend>
+        <label class="opt"><input type="checkbox" name="extras">
+          <span><strong>Install them</strong><br><span class="muted">Hugging Face <code>transformers</code> and friends. Large (about 1 GB). You don't need them for the book's chapters.</span></span></label>
+      </fieldset>
+
+      <fieldset>
+        <legend>3. Your copy of the book <span class="muted">(optional)</span></legend>
+        <p class="muted" id="book-state"></p>
+        <label class="primary file-btn">Choose your PDF<input id="book-file" type="file" accept="application/pdf" hidden></label>
+        <span id="book-msg" class="muted"></span>
+        <p class="muted">The book is copyrighted and is not included with this project. The file is copied into the <code>book/</code> folder on this computer and never uploaded anywhere. You can also skip this and add it in the Read tab later.</p>
+      </fieldset>
+
+      <fieldset>
+        <legend>4. Ask questions about the book and code <span class="muted">(optional)</span></legend>
+        <label class="opt"><input type="checkbox" name="ask" checked>
+          <span><strong>Enable the Ask tab</strong><br><span class="muted">Uses <a href="https://claude.com/claude-code" target="_blank" rel="noreferrer">Claude Code</a> that you sign in to yourself. No API key is needed or stored here.</span></span></label>
+        <p id="claude-state" class="muted"></p>
+      </fieldset>
+
+      <div id="checks" class="card"></div>
+
+      <div class="actions">
+        <button type="submit" class="primary big" id="start-btn">Start setup</button>
+        <a id="skip-link" href="/" hidden>Back to the dashboard</a>
+      </div>
+      <p id="form-error" class="result failed" hidden></p>
+    </form>
+  </section>
+
+  <section id="progress-view" hidden>
+    <h2 id="progress-title">Setting up...</h2>
+    <p class="muted">The first install downloads PyTorch and other large libraries, so it can take several minutes. You can leave this page open.</p>
+    <ol id="steps" class="steps"></ol>
+    <p id="progress-msg" class="result" hidden></p>
+    <details open><summary>Technical details</summary><pre class="log" id="setup-log"></pre></details>
+    <div class="actions"><a id="done-link" class="primary file-btn" href="/" hidden>Open the dashboard</a>
+      <button id="retry-btn" hidden>Back to the form</button></div>
+  </section>
+</main>
+
+<script type="module" src="/static/setup.js"></script>
+</body>
+</html>

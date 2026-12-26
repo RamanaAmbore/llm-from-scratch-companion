@@ -1,0 +1,901 @@
+"""Local dashboard for learning from "Build a Large Language Model (From Scratch)".
+
+Unofficial companion. Book and code by Sebastian Raschka (see NOTICE).
+Binds to 127.0.0.1 only. Everything it can run is listed in chapters.json:
+requests carry a chapter id and an action name, never a path or a command.
+"""
+import ast
+import atexit
+import importlib.metadata as md
+import importlib.util
+import json
+import os
+import platform
+import re
+import secrets
+import shutil
+import socket
+import subprocess
+import sys
+import threading
+import time
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+
+import uvicorn
+import outline as outline_lib
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
+
+ROOT = Path(__file__).resolve().parent
+CODE = ROOT / "LLMs-from-scratch"
+RUNS = ROOT / "runs"
+BOOK_DIR = ROOT / "book"
+MY_WORK = ROOT / "my-work"
+CONFIG = ROOT / "config.json"
+OUTLINE_FILE = ROOT / "CODE_OUTLINE.md"
+UPSTREAM_URL = "https://github.com/rasbt/LLMs-from-scratch.git"
+HOST, PORT = "127.0.0.1", 8765
+
+CFG = json.loads((ROOT / "chapters.json").read_text())
+CHAPTERS = {c["id"]: c for c in CFG["chapters"]}
+
+app = FastAPI(title="LLM from scratch: learning dashboard")
+
+
+@app.middleware("http")
+async def local_only(request: Request, call_next):
+    # Blocks DNS-rebinding style requests: only our own host name is accepted.
+    if request.headers.get("host", "") not in {f"{HOST}:{PORT}", f"localhost:{PORT}"}:
+        return JSONResponse({"detail": "forbidden host"}, status_code=403)
+    return await call_next(request)
+
+
+# ---------------------------------------------------------------- health
+_health_cache = {}
+
+
+def _ver(pkg):
+    try:
+        return md.version(pkg)
+    except md.PackageNotFoundError:
+        return None
+
+
+def _device():
+    code = ("import torch;print('cuda' if torch.cuda.is_available() else "
+            "'mps' if torch.backends.mps.is_available() else 'cpu')")
+    try:
+        r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)
+        return r.stdout.strip() or "unknown"
+    except Exception:
+        return "unknown"
+
+
+def _find_book():
+    for p in sorted(BOOK_DIR.glob("*.pdf")):
+        return p
+    p = CODE / "Build-a-large-language-models.pdf"
+    return p if p.is_file() else None
+
+
+def compute_health():
+    py = platform.python_version()
+    tok = _ver("tokenizers")
+    items = []
+
+    def add(name, ok, detail, fix=""):
+        items.append({"name": name, "ok": ok, "detail": detail, "fix": fix})
+
+    add("Python", py.startswith("3.12") or py.startswith("3.11") or py.startswith("3.10"),
+        py, "Use Python 3.10 to 3.12 (TensorFlow, used in ch05-ch07, does not support 3.13+). Re-run ./setup.sh.")
+    add("PyTorch", _ver("torch") is not None, _ver("torch") or "missing", "Re-run ./setup.sh")
+    dev = _device() if _ver("torch") else "unknown"
+    add("Compute device", dev != "unknown", {"mps": "Apple GPU (MPS)", "cuda": "NVIDIA GPU (CUDA)", "cpu": "CPU only (works, slower)"}.get(dev, dev))
+    add("tiktoken", _ver("tiktoken") is not None, _ver("tiktoken") or "missing", "Re-run ./setup.sh")
+    tf = _ver("tensorflow") or _ver("tensorflow-cpu")
+    add("TensorFlow (loads GPT-2 weights)", tf is not None, tf or "missing", "Re-run ./setup.sh")
+    add("tokenizers < 1.0", tok is not None and not tok.startswith("1."), tok or "missing",
+        "pip install 'tokenizers>=0.22,<1' (1.x removed a method the Qwen3 code uses)")
+    add("JupyterLab", _ver("jupyterlab") is not None, _ver("jupyterlab") or "missing", "Re-run ./setup.sh")
+    add("Ollama (optional, ch07 scoring)", shutil.which("ollama") is not None,
+        "installed" if shutil.which("ollama") else "not installed (optional)", "Install from ollama.com, then: ollama pull llama3")
+    cli = _claude_bin()
+    add("Claude Code (Ask tab, optional)", cli is not None, "installed" if cli else "not installed",
+        "Install Claude Code from claude.com/claude-code and sign in; then the Ask tab works.")
+    book = _find_book()
+    add("Book PDF (optional)", book is not None, book.name if book else "not found",
+        "Use 'Choose your PDF' in the Read tab, or put your own copy in the book/ folder.")
+    return items
+
+
+@app.get("/api/health")
+def health(refresh: bool = False):
+    if refresh or "h" not in _health_cache:
+        _health_cache["h"] = compute_health()
+    return _health_cache["h"]
+
+
+# ---------------------------------------------------------------- chapters
+@app.get("/api/chapters")
+def chapters():
+    out = []
+    for c in CFG["chapters"]:
+        out.append({
+            "id": c["id"], "stage": c["stage"], "stageTitle": CFG["stages"][c["stage"]], "number": c["number"],
+            "title": c["title"], "learn": c["learn"], "notes": c.get("notes", ""), "tries": c["tries"],
+            "notebooks": [{"label": n["label"], "index": i} for i, n in enumerate(c["notebooks"])],
+            "tests": [t["label"] for t in c["tests"]],
+            "quick": ({"label": c["quick"]["label"], "est": c["quick"]["est"]} if c.get("quick") else None),
+        })
+    return out
+
+
+# ---------------------------------------------------------------- jobs
+JOBS = {}
+HISTORY = RUNS / "history.jsonl"
+LOCK = threading.Lock()
+
+
+def _resolve(arg, cwd):
+    if arg.startswith("--"):
+        return arg
+    for base in (CODE, ROOT):
+        if (base / arg).exists():
+            return str(base / arg)
+    return str(cwd / arg)
+
+
+def _commands(chapter, action):
+    """Fixed command lists for a chapter and action, built only from chapters.json."""
+    if action == "tests":
+        cmds = []
+        for t in chapter["tests"]:
+            cwd = (ROOT if t["cwd"].startswith("runs/") else CODE) / t["cwd"]
+            cwd.mkdir(parents=True, exist_ok=True)
+            args = [_resolve(a, cwd) for a in t["args"]]
+            cmds.append((t["label"], [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "--tb=short", *args], cwd))
+        return cmds
+    if action == "quick" and chapter.get("quick"):
+        q = chapter["quick"]
+        cwd = RUNS / q["cwd"].split("/", 1)[1]
+        cwd.mkdir(parents=True, exist_ok=True)
+        return [(q["label"], [sys.executable, str(CODE / q["script"]), *q["args"]], cwd)]
+    raise HTTPException(404, "unknown action")
+
+
+def _summarise(action, results):
+    if action == "quick":
+        ok = results[0]["code"] == 0
+        return ok, "The quick run finished without errors." if ok else "The quick run failed. See the details below."
+    passed = failed = skipped = 0
+    ok = True
+    for r in results:
+        last = r["output"].strip().splitlines()[-1:] or [""]
+        m = {k: int(v) for v, k in re.findall(r"(\d+) (passed|failed|skipped|error|errors)", last[0])}
+        passed += m.get("passed", 0)
+        failed += m.get("failed", 0) + m.get("error", 0) + m.get("errors", 0)
+        skipped += m.get("skipped", 0)
+        if r["code"] != 0:
+            ok = False
+    if ok:
+        return True, f"All {passed} checks passed" + (f" ({skipped} skipped)." if skipped else ".")
+    return False, f"{failed} of {passed + failed} checks failed. See the details below."
+
+
+def _run_job(job, cmds):
+    results = []
+    for label, cmd, cwd in cmds:
+        job["current"] = label
+        proc = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                                env={**__import__("os").environ, "PYTHONDONTWRITEBYTECODE": "1", "PYTHONUNBUFFERED": "1"})
+        job["proc"] = proc
+        buf = []
+        for line in proc.stdout:
+            buf.append(line)
+            job["log"] += line
+        proc.wait()
+        results.append({"label": label, "code": proc.returncode, "output": "".join(buf)})
+        job["log"] += f"\n--- {label}: exit {proc.returncode} ---\n"
+    ok, summary = _summarise(job["action"], results)
+    job.update(status="passed" if ok else "failed", ok=ok, summary=summary, finished=time.time(), current="")
+    job.pop("proc", None)
+    RUNS.mkdir(exist_ok=True)
+    with LOCK, HISTORY.open("a") as f:
+        f.write(json.dumps({
+            "id": job["id"], "chapter": job["chapter"], "action": job["action"], "ok": ok, "summary": summary,
+            "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "seconds": round(job["finished"] - job["started"], 1), "log": job["log"][-20000:],
+        }) + "\n")
+
+
+@app.post("/api/run/{chapter_id}/{action}")
+def run(chapter_id: str, action: str):
+    chapter = CHAPTERS.get(chapter_id)
+    if not chapter or action not in ("tests", "quick"):
+        raise HTTPException(404, "unknown chapter or action")
+    for j in JOBS.values():
+        if j["chapter"] == chapter_id and j["action"] == action and j["status"] == "running":
+            return {"id": j["id"]}
+    job = {"id": uuid.uuid4().hex[:8], "chapter": chapter_id, "action": action, "status": "running",
+           "log": "", "current": "", "started": time.time()}
+    JOBS[job["id"]] = job
+    threading.Thread(target=_run_job, args=(job, _commands(chapter, action)), daemon=True).start()
+    return {"id": job["id"]}
+
+
+@app.get("/api/jobs/{job_id}")
+def job_status(job_id: str):
+    j = JOBS.get(job_id)
+    if not j:
+        raise HTTPException(404, "unknown job")
+    return {k: j.get(k) for k in ("id", "chapter", "action", "status", "ok", "summary", "log", "current")}
+
+
+@app.get("/api/history")
+def history(chapter: str | None = None):
+    if not HISTORY.exists():
+        return []
+    rows = [json.loads(line) for line in HISTORY.read_text().splitlines() if line.strip()]
+    if chapter:
+        rows = [r for r in rows if r["chapter"] == chapter]
+    return rows[-30:][::-1]
+
+
+
+# ---------------------------------------------------------------- config and setup
+DEFAULT_CONFIG = {"extras": False, "upstream": "latest", "ask": True}
+BASE_TEST_LIBS = {"pytest", "nbval"}
+
+
+def load_config():
+    try:
+        return json.loads(CONFIG.read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def deps_ready():
+    importlib.invalidate_caches()
+    return (CODE / ".git").exists() and all(importlib.util.find_spec(m) for m in ("torch", "tiktoken", "jupyterlab"))
+
+
+def is_ready():
+    return CONFIG.exists() and deps_ready()
+
+
+def _claude_bin():
+    return shutil.which("claude")
+
+
+def _uv_bin():
+    return shutil.which("uv") or (str(Path.home() / ".local/bin/uv") if (Path.home() / ".local/bin/uv").exists() else None)
+
+
+def _req_name(line):
+    return re.split(r"[ <>=!;\[#]", line.strip(), maxsplit=1)[0].lower()
+
+
+def requirements_for(cfg):
+    """Pinned requirement lines for the chosen setup (pure function, unit tested)."""
+    lines = []
+    for raw in (CODE / "requirements.txt").read_text().splitlines():
+        name = _req_name(raw)
+        if not name:
+            continue
+        lines.append(raw)
+    for raw in (ROOT / "requirements-extra.txt").read_text().splitlines():
+        name = _req_name(raw)
+        if name and (cfg["extras"] or name in BASE_TEST_LIBS):
+            lines.append(raw)
+    return lines
+
+
+def validate_setup(body):
+    if not isinstance(body, dict):
+        raise HTTPException(400, "Invalid form")
+    cfg = {
+        "extras": body.get("extras"), "upstream": body.get("upstream"), "ask": body.get("ask"),
+    }
+    if cfg["upstream"] not in ("latest", "verified") \
+            or not isinstance(cfg["extras"], bool) or not isinstance(cfg["ask"], bool):
+        raise HTTPException(400, "Invalid form values")
+    return cfg
+
+
+SETUP = {"state": "idle", "steps": [], "log": "", "error": None}
+
+
+def _run_logged(cmd, cwd=ROOT):
+    SETUP["log"] += "$ " + " ".join(str(c) for c in cmd) + "\n"
+    proc = subprocess.Popen([str(c) for c in cmd], cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                            stdin=subprocess.DEVNULL, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+    for line in proc.stdout:
+        SETUP["log"] += line
+    proc.wait()
+    return proc.returncode
+
+
+def _setup_worker(cfg):
+    def step(i, status):
+        SETUP["steps"][i]["status"] = status
+
+    try:
+        # 1. the author's code
+        step(0, "running")
+        if (CODE / ".git").exists():
+            rc = _run_logged(["git", "-C", CODE, "fetch", "--quiet", "origin", "main"])
+        else:
+            rc = _run_logged(["git", "clone", UPSTREAM_URL, CODE])
+        if rc:
+            raise RuntimeError("Could not download the author's code. Check your internet connection and try again.")
+        verified = (ROOT / "UPSTREAM_VERIFIED").read_text().strip() if (ROOT / "UPSTREAM_VERIFIED").exists() else ""
+        if cfg["upstream"] == "verified" and re.fullmatch(r"[0-9a-f]{7,40}", verified):
+            rc = _run_logged(["git", "-C", CODE, "checkout", "--quiet", "--detach", verified])
+        else:
+            rc = _run_logged(["git", "-C", CODE, "checkout", "--quiet", "main"]) or _run_logged(["git", "-C", CODE, "merge", "--ff-only", "origin/main"])
+        if rc:
+            raise RuntimeError("Could not switch the author's code to the chosen version. "
+                               "If you edited files inside LLMs-from-scratch/, restore them and retry.")
+        step(0, "done")
+
+        # 2. libraries
+        step(1, "running")
+        uv = _uv_bin()
+        if not uv:
+            raise RuntimeError("uv is missing. Run ./setup.sh again (it installs uv).")
+        RUNS.mkdir(exist_ok=True)
+        reqfile = RUNS / "requirements-selected.txt"
+        reqfile.write_text("\n".join(requirements_for(cfg)) + "\n")
+        if _run_logged([uv, "pip", "install", "--python", sys.executable, "-r", reqfile, "-r", ROOT / "requirements-dashboard.txt"]) \
+                or _run_logged([uv, "pip", "install", "--python", sys.executable, "-e", CODE]):
+            raise RuntimeError("Installing the libraries failed. The log below shows why.")
+        step(1, "done")
+
+        # 3. check
+        step(2, "running")
+        if _run_logged([sys.executable, "-m", "pytest", "tests", "-q", "-p", "no:cacheprovider"]):
+            raise RuntimeError("The install finished but the self-check failed. The log below shows why.")
+        step(2, "done")
+
+        CONFIG.write_text(json.dumps(cfg, indent=2))
+        _health_cache.clear()
+        SETUP["state"] = "done"
+    except Exception as e:  # shown to the learner as plain text
+        for st in SETUP["steps"]:
+            if st["status"] == "running":
+                st["status"] = "failed"
+        SETUP["error"] = str(e)
+        SETUP["state"] = "failed"
+
+
+@app.get("/api/setup/info")
+def setup_info():
+    free = shutil.disk_usage(ROOT).free // (1024 ** 3)
+    cli = _claude_bin()
+    book = _find_book()
+    return {
+        "ready": is_ready(), "config": load_config() or DEFAULT_CONFIG, "configured": CONFIG.exists(),
+        "python": platform.python_version(), "uv": bool(_uv_bin()), "git": bool(shutil.which("git")),
+        "claude": bool(cli), "ollama": bool(shutil.which("ollama")), "book": book.name if book else None,
+        "freeGb": free, "verified": ((ROOT / "UPSTREAM_VERIFIED").read_text().strip()[:7]
+                                      if (ROOT / "UPSTREAM_VERIFIED").exists() else None),
+        "running": SETUP["state"] == "running",
+    }
+
+
+@app.post("/api/setup/run")
+async def setup_run(request: Request):
+    cfg = validate_setup(await request.json())
+    if SETUP["state"] == "running":
+        raise HTTPException(409, "Setup is already running.")
+    SETUP.update(state="running", error=None, log="", steps=[
+        {"name": "Get the author's code", "status": "waiting"},
+        {"name": "Install the libraries", "status": "waiting"},
+        {"name": "Check that everything works", "status": "waiting"},
+    ])
+    threading.Thread(target=_setup_worker, args=(cfg,), daemon=True).start()
+    return {"ok": True}
+
+
+@app.get("/api/setup/status")
+def setup_status():
+    return {k: SETUP[k] for k in ("state", "steps", "log", "error")}
+
+
+
+# ---------------------------------------------------------------- book index (text per page + outline, local only)
+INDEX_DIR = RUNS / "book-index"
+INDEX = {"state": "none", "done": 0, "total": 0, "error": None}
+INDEX_README = (
+    "This folder is a local, searchable text copy of the learner's own PDF.\n"
+    "- pages/pNNNN.txt holds the text of viewer page NNNN (pages/p0072.txt is page 72 in the viewer).\n"
+    "- outline.md is the book's contents list with those same page numbers.\n"
+    "- book-code-map.md links each book section to the notebook cell and code that implements it.\n"
+    "Search with Grep, open with Read, and cite pages as 'p. N'. Page numbers are the PDF viewer's, "
+    "which differ from the numbers printed on the page.\n"
+)
+
+
+def _book_fingerprint(b):
+    st = b.stat()
+    return f"{b.name}:{st.st_size}:{int(st.st_mtime)}"
+
+
+def book_index_ready():
+    b = _find_book()
+    try:
+        return b is not None and json.loads((INDEX_DIR / "meta.json").read_text())["fingerprint"] == _book_fingerprint(b)
+    except (OSError, ValueError, KeyError):
+        return False
+
+
+def _outline_lines(reader):
+    out = []
+
+    def walk(items, depth):
+        for it in items:
+            if isinstance(it, list):
+                walk(it, depth + 1)
+                continue
+            try:
+                page = reader.get_destination_page_number(it) + 1
+            except Exception:
+                continue
+            out.append(f"{'  ' * depth}{str(it.title).strip()} (page {page})")
+
+    walk(reader.outline, 0)
+    return out
+
+
+def _index_worker(b):
+    try:
+        from pypdf import PdfReader
+        reader = PdfReader(str(b))
+        n = len(reader.pages)
+        INDEX["total"] = n
+        tmp = INDEX_DIR.with_name("book-index.tmp")
+        shutil.rmtree(tmp, ignore_errors=True)
+        (tmp / "pages").mkdir(parents=True)
+        for i, pg in enumerate(reader.pages, 1):
+            try:
+                text = (pg.extract_text() or "").strip()
+            except Exception:
+                text = ""
+            (tmp / "pages" / f"p{i:04d}.txt").write_text(f"[viewer page {i}]\n{text}\n")
+            INDEX["done"] = i
+        (tmp / "outline.md").write_text("# Contents (viewer page numbers)\n\n" + "\n".join(_outline_lines(reader)) + "\n")
+        (tmp / "README.md").write_text(INDEX_README)
+        (tmp / "book-code-map.md").write_text(outline_lib.book_code_map(
+            (tmp / "outline.md").read_text(), outline_lib.code_sections(CODE, CFG["chapters"]), CFG["chapters"]))
+        (tmp / "meta.json").write_text(json.dumps({"fingerprint": _book_fingerprint(b), "pages": n}))
+        shutil.rmtree(INDEX_DIR, ignore_errors=True)
+        tmp.rename(INDEX_DIR)
+        INDEX["state"] = "ready"
+    except Exception as e:
+        INDEX.update(state="failed", error=str(e)[:300])
+
+
+def build_book_index():
+    """Start indexing the learner's PDF in the background unless an up-to-date index exists."""
+    b = _find_book()
+    if not b or INDEX["state"] == "building":
+        return
+    if book_index_ready():
+        INDEX["state"] = "ready"
+        return
+    INDEX.update(state="building", done=0, total=0, error=None)
+    threading.Thread(target=_index_worker, args=(b,), daemon=True).start()
+
+
+def book_outline_text(limit=12000):
+    try:
+        return (INDEX_DIR / "outline.md").read_text()[:limit]
+    except OSError:
+        return ""
+
+
+@app.get("/api/book/index")
+def book_index_status():
+    """Report only. The index is built once, on the first question that uses the book."""
+    if INDEX["state"] != "building":
+        INDEX["state"] = "ready" if book_index_ready() else ("failed" if INDEX["state"] == "failed" else "none")
+    return {**{k: INDEX[k] for k in ("state", "done", "total", "error")}, "hasBook": _find_book() is not None}
+
+
+@app.get("/api/outline")
+def outline_info():
+    return outline_status()
+
+
+@app.post("/api/outline/refresh")
+def outline_refresh():
+    """Regenerate the stored code outline from the current checkout (and the book map if the book is indexed)."""
+    if not (CODE / ".git").exists():
+        raise HTTPException(409, "Author's code is not installed.")
+    refresh_code_outline()
+    if book_index_ready():
+        build_book_code_map()
+    return outline_status()
+
+
+# ---------------------------------------------------------------- ask (Claude Code CLI)
+ASK_LOCK = threading.Lock()
+SESSION_RE = re.compile(r"^[0-9a-fA-F-]{8,64}$")
+MAX_QUESTION, MAX_PAGES, MAX_PAGE_CHARS = 8000, 12, 60000
+
+TUTOR = (
+    "You are a patient tutor for a learner working through Sebastian Raschka's book 'Build a Large Language Model "
+    "(From Scratch)'. The author's code is in the current directory (read it with Read, Grep and Glob; you cannot "
+    "run or change anything). Answer the learner's question using the code and any book pages they include. "
+    "Explain ideas in your own words and quote at most a short phrase from the book. Point to files and line "
+    "numbers when you refer to code. If the answer is not in the provided material, say so plainly instead of "
+    "guessing. Format every answer in GitHub-flavored Markdown: short paragraphs, bullet lists where useful, "
+    "fenced code blocks with a language tag, and a small table when comparing things. Keep answers focused."
+)
+
+
+def _head_short():
+    return _git("log", "-1", "--format=%h").stdout.strip() if (CODE / ".git").exists() else "unknown"
+
+
+def refresh_code_outline():
+    """(Re)generate the stored static outline from the checkout. Run after the author's code changes."""
+    text = outline_lib.generate_code_outline(CODE, CFG["chapters"], _head_short())
+    OUTLINE_FILE.write_text(text)
+    return text
+
+
+def code_outline():
+    """The stored outline (generated once, refreshed on demand). Created if the file is missing."""
+    try:
+        return OUTLINE_FILE.read_text()
+    except OSError:
+        return refresh_code_outline()
+
+
+def outline_status():
+    stored = outline_lib.outline_commit(OUTLINE_FILE.read_text()) if OUTLINE_FILE.exists() else None
+    head = _head_short()
+    return {"stored": stored, "head": head, "stale": bool(stored and head != "unknown" and stored != head)}
+
+
+def build_book_code_map():
+    """Match the learner's PDF contents list to notebook sections; stored next to the index (local only)."""
+    try:
+        pdf_outline = (INDEX_DIR / "outline.md").read_text()
+    except OSError:
+        return ""
+    text = outline_lib.book_code_map(pdf_outline, outline_lib.code_sections(CODE, CFG["chapters"]), CFG["chapters"])
+    (INDEX_DIR / "book-code-map.md").write_text(text)
+    return text
+
+
+def book_code_map(limit=20000):
+    try:
+        return (INDEX_DIR / "book-code-map.md").read_text()[:limit]
+    except OSError:
+        return ""
+
+
+def tutor_context():
+    """Static TUTOR_CONTEXT.md plus the stored code outline."""
+    parts = []
+    f = ROOT / "TUTOR_CONTEXT.md"
+    if f.exists():
+        parts.append(f.read_text())
+    parts.append(code_outline())
+    return "\n\n".join(parts)
+
+
+def build_prompt(payload, use_book=False):
+    """Validate the request and build the prompt (pure function, unit tested). Returns (prompt, session_id)."""
+    q = payload.get("question")
+    if not isinstance(q, str) or not q.strip() or len(q) > MAX_QUESTION:
+        raise HTTPException(400, f"Write a question of up to {MAX_QUESTION} characters.")
+    session = payload.get("session")
+    if session is not None and not (isinstance(session, str) and SESSION_RE.match(session)):
+        raise HTTPException(400, "Invalid session")
+    parts = []
+    chapter = payload.get("chapter")
+    if chapter is not None:
+        ch = CHAPTERS.get(chapter)
+        if not ch:
+            raise HTTPException(400, "Unknown chapter")
+        nbs = "; ".join(f"{n['label']}: {n['path']}" for n in ch["notebooks"])
+        parts.append(f"The learner is working on Chapter {ch['number']}, \"{ch['title']}\". "
+                     f"Its notebooks (paths relative to the current directory): {nbs}. "
+                     f"Look there first when the question is about the chapter's code.")
+    if use_book:
+        hint = (f"The learner's book is indexed as text in {INDEX_DIR} (read-only): pages/pNNNN.txt is viewer page NNNN, "
+                f"outline.md is the contents list. Search it with Grep and open pages with Read to find passages relevant "
+                f"to the question, and cite them as 'p. N'. Explain in your own words.")
+        if session is None:
+            outline = book_outline_text()
+            if outline:
+                hint += "\n\nThe book's contents (viewer page numbers):\n" + outline
+            mapping = book_code_map()
+            if mapping:
+                hint += "\n\n" + mapping
+        parts.append(hint)
+    pages = payload.get("pages") or []
+    if not isinstance(pages, list) or len(pages) > MAX_PAGES:
+        raise HTTPException(400, f"Include at most {MAX_PAGES} book pages.")
+    total = 0
+    page_blocks = []
+    for pg in pages:
+        if not (isinstance(pg, dict) and isinstance(pg.get("page"), int) and isinstance(pg.get("text"), str)):
+            raise HTTPException(400, "Invalid page data")
+        total += len(pg["text"])
+        page_blocks.append(f"--- book page {pg['page']} ---\n{pg['text']}")
+    if total > MAX_PAGE_CHARS:
+        raise HTTPException(413, "The selected pages are too long. Choose fewer pages.")
+    if page_blocks:
+        parts.append("Pages from the learner's own copy of the book (page numbers as shown in the viewer):\n\n" + "\n\n".join(page_blocks))
+    parts.append("Question:\n" + q.strip())
+    return "\n\n".join(parts), session
+
+
+def _friendly_cli_error(text):
+    t = (text or "").lower()
+    if "not logged in" in t or "/login" in t or "authentication" in t or "unauthorized" in t:
+        return "Claude Code is not signed in. Open a terminal, run `claude`, sign in, then ask again."
+    if "usage limit" in t or "rate limit" in t or "limit reached" in t:
+        return "Your Claude usage limit was reached. Try again later: " + (text or "")[:200]
+    return (text or "Claude Code reported an error.")[:500]
+
+
+def ask_events(prompt, session, add_dirs=()):
+    """Run `claude -p` read-only in the author's code folder and yield SSE-ready dicts."""
+    cli = _claude_bin()
+    if not cli:
+        yield {"t": "error", "message": "Claude Code is not installed. Install it from claude.com/claude-code, sign in, and try again."}
+        return
+    cmd = [cli, "-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
+           "--tools", "Read,Grep,Glob", "--strict-mcp-config", "--setting-sources", "",
+           "--permission-mode", "dontAsk", "--max-turns", "10", "--append-system-prompt", TUTOR + "\n\n" + tutor_context()]
+    if os.environ.get("ASK_MODEL"):
+        cmd += ["--model", os.environ["ASK_MODEL"]]
+    for d in add_dirs:
+        cmd += ["--add-dir", str(d)]
+    if session:
+        cmd += ["--resume", session]
+    proc = subprocess.Popen(cmd, cwd=CODE, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    killer = threading.Timer(600, proc.kill)
+    killer.start()
+    try:
+        proc.stdin.write(prompt)
+        proc.stdin.close()
+        got_result = False
+        for line in proc.stdout:
+            try:
+                e = json.loads(line)
+            except ValueError:
+                continue
+            kind = e.get("type")
+            if kind == "system" and e.get("subtype") == "init":
+                yield {"t": "session", "id": e.get("session_id")}
+            elif kind == "stream_event":
+                ev = e.get("event", {})
+                if ev.get("type") == "content_block_start" and ev.get("content_block", {}).get("type") == "text":
+                    yield {"t": "block"}
+                elif ev.get("type") == "content_block_delta" and ev.get("delta", {}).get("type") == "text_delta":
+                    yield {"t": "delta", "text": ev["delta"]["text"]}
+            elif kind == "assistant":
+                for b in e.get("message", {}).get("content", []):
+                    if b.get("type") == "tool_use":
+                        inp = b.get("input", {})
+                        detail = inp.get("file_path") or inp.get("pattern") or inp.get("path") or ""
+                        yield {"t": "tool", "name": b.get("name"), "detail": str(detail).replace(str(CODE) + "/", "")[:120]}
+            elif kind == "result":
+                got_result = True
+                if e.get("is_error"):
+                    yield {"t": "error", "message": _friendly_cli_error(e.get("result"))}
+                else:
+                    yield {"t": "done"}
+        proc.wait()
+        if not got_result:
+            yield {"t": "error", "message": _friendly_cli_error(proc.stderr.read())}
+    finally:
+        killer.cancel()
+        if proc.poll() is None:
+            proc.kill()
+
+
+@app.post("/api/ask")
+async def ask(request: Request):
+    payload = await request.json()
+    build_prompt(payload, False)  # validates the whole request before anything starts
+    want_book = payload.get("book") is True and _find_book() is not None
+    if not ASK_LOCK.acquire(blocking=False):
+        raise HTTPException(429, "Claude is still answering the previous question.")
+
+    def sse(ev):
+        return f"data: {json.dumps(ev)}\n\n"
+
+    def stream():
+        try:
+            use_book = False
+            if want_book:
+                if not book_index_ready():  # one-time step: index the PDF and build the book-to-code map
+                    yield sse({"t": "status", "message": "Indexing your book (one time only)..."})
+                    build_book_index()
+                    deadline, last = time.time() + 300, -1
+                    while INDEX["state"] == "building" and time.time() < deadline:
+                        time.sleep(1)
+                        if INDEX["done"] != last:
+                            last = INDEX["done"]
+                            yield sse({"t": "status", "message": f"Indexing your book (one time only)... page {INDEX['done']} of {INDEX['total']}"})
+                use_book = book_index_ready()
+                if not use_book:
+                    yield sse({"t": "status", "message": "The book could not be indexed, so I will answer from the code only."})
+            prompt, session = build_prompt(payload, use_book)
+            for ev in ask_events(prompt, session, [INDEX_DIR] if use_book else ()):
+                yield sse(ev)
+        finally:
+            ASK_LOCK.release()
+
+    return StreamingResponse(stream(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
+
+
+# ---------------------------------------------------------------- author's code (upstream)
+def _git(*args, timeout=60):
+    return subprocess.run(["git", "-C", str(CODE), *args], capture_output=True, text=True, timeout=timeout)
+
+
+@app.get("/api/upstream")
+def upstream_status(fetch: bool = True):
+    """Compare the local clone with the author's GitHub repo."""
+    if not (CODE / ".git").exists():
+        return {"state": "missing", "message": "Author's code is not installed. Run ./setup.sh."}
+    if fetch:
+        f = _git("fetch", "--quiet", "origin", "main")
+        if f.returncode != 0:
+            return {"state": "offline", "message": "Could not reach GitHub, so sync status is unknown."}
+    behind = int(_git("rev-list", "--count", "HEAD..origin/main").stdout.strip() or 0)
+    ahead = int(_git("rev-list", "--count", "origin/main..HEAD").stdout.strip() or 0)
+    dirty = bool(_git("status", "--porcelain", "--untracked-files=no").stdout.strip())
+    head = _git("log", "-1", "--format=%h %ad", "--date=short").stdout.strip()
+    state = "diverged" if ahead else "behind" if behind else "current"
+    msg = {"current": f"Up to date with the author's repo ({head}).",
+           "behind": f"{behind} new commits from the author are available (you have {head}).",
+           "diverged": "Your copy has local commits the author's repo does not have. Update it manually."}[state]
+    return {"state": state, "behind": behind, "ahead": ahead, "dirty": dirty, "head": head, "message": msg}
+
+
+@app.post("/api/upstream/update")
+def upstream_update():
+    st = upstream_status(fetch=True)
+    if st["state"] != "behind":
+        return st
+    if st["dirty"]:
+        raise HTTPException(409, "Files inside LLMs-from-scratch/ were edited. Experiments belong in your copy under my-work/, "
+                                 "then restore the clone with: git -C LLMs-from-scratch checkout -- .")
+    r = _git("merge", "--ff-only", "origin/main")
+    if r.returncode != 0:
+        raise HTTPException(409, r.stderr.strip() or "Update failed")
+    _health_cache.clear()
+    refresh_code_outline()          # keep the stored outline and the book map in step with the new code
+    if book_index_ready():
+        build_book_code_map()
+    return upstream_status(fetch=False)
+
+
+# ---------------------------------------------------------------- jupyter
+_jupyter = {}
+
+
+def _free_port():
+    with socket.socket() as s:
+        s.bind((HOST, 0))
+        return s.getsockname()[1]
+
+
+def _ensure_jupyter():
+    p = _jupyter.get("proc")
+    if p and p.poll() is None:
+        return _jupyter
+    port, token = _free_port(), secrets.token_urlsafe(24)
+    RUNS.mkdir(exist_ok=True)
+    log = (RUNS / "jupyter.log").open("w")
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "jupyterlab", "--no-browser", f"--ServerApp.ip={HOST}", f"--port={port}",
+         f"--IdentityProvider.token={token}", f"--ServerApp.root_dir={ROOT}"],
+        cwd=ROOT, stdout=log, stderr=subprocess.STDOUT)
+    _jupyter.update(proc=proc, port=port, token=token)
+    for _ in range(60):
+        try:
+            socket.create_connection((HOST, port), timeout=0.5).close()
+            break
+        except OSError:
+            time.sleep(0.5)
+    return _jupyter
+
+
+@atexit.register
+def _stop_jupyter():
+    p = _jupyter.get("proc")
+    if p and p.poll() is None:
+        p.terminate()
+
+
+def _chapter_dir(chapter):
+    return Path(chapter["notebooks"][0]["path"]).parent
+
+
+def ensure_my_copy(chapter):
+    """Copy a chapter's code folder into my-work/ once (never overwrites), so the author's clone is never edited."""
+    src, dst = CODE / _chapter_dir(chapter), MY_WORK / chapter["id"]
+    if not src.is_dir():
+        raise HTTPException(409, "Author's code not found. Run ./setup.sh first.")
+    if not dst.exists():
+        MY_WORK.mkdir(exist_ok=True)
+        shutil.copytree(src, dst, ignore=shutil.ignore_patterns("__pycache__", ".ipynb_checkpoints"))
+    return dst
+
+
+@app.post("/api/notebook/{chapter_id}/{index}")
+def open_notebook(chapter_id: str, index: int):
+    """Open a notebook from the learner's own copy (made on first use). The author's files are never opened for editing."""
+    chapter = CHAPTERS.get(chapter_id)
+    if not chapter or not (0 <= index < len(chapter["notebooks"])):
+        raise HTTPException(404, "unknown notebook")
+    name = Path(chapter["notebooks"][index]["path"]).name
+    mine = ensure_my_copy(chapter) / name
+    if not mine.is_file():
+        raise HTTPException(409, "Notebook not found in your copy.")
+    j = _ensure_jupyter()
+    return {"url": f"http://{HOST}:{j['port']}/lab/tree/my-work/{chapter_id}/{name}?token={j['token']}"}
+
+
+# ---------------------------------------------------------------- book
+@app.get("/api/book/status")
+def book_status():
+    b = _find_book()
+    return {"found": b is not None, "name": b.name if b else None}
+
+
+@app.post("/api/book/upload")
+async def book_upload(request: Request):
+    """Save the learner's own PDF into book/ (git-ignored). Only real PDFs, size-capped."""
+    data = await request.body()
+    if not data.startswith(b"%PDF"):
+        raise HTTPException(400, "That file is not a PDF.")
+    if len(data) > 300 * 1024 * 1024:
+        raise HTTPException(413, "PDF is larger than 300 MB.")
+    BOOK_DIR.mkdir(exist_ok=True)
+    (BOOK_DIR / "book.pdf").write_bytes(data)
+    INDEX["state"] = "none"  # indexed once, on the first question that uses the book
+    return {"ok": True, "bytes": len(data)}
+
+
+@app.get("/api/book")
+def book():
+    b = _find_book()
+    if not b:
+        raise HTTPException(404, "no PDF found")
+    return FileResponse(b, media_type="application/pdf")
+
+
+@app.get("/")
+def index():
+    page = "index.html" if is_ready() else "setup.html"
+    return FileResponse(ROOT / "static" / page)
+
+
+@app.get("/setup")
+def setup_page():
+    return FileResponse(ROOT / "static" / "setup.html")
+
+
+app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
+
+if __name__ == "__main__":
+    if "--refresh-outline" in sys.argv:
+        refresh_code_outline()
+        print(f"Wrote {OUTLINE_FILE.name} from the author's code at {_head_short()}")
+        raise SystemExit(0)
+    print(f"Dashboard: http://{HOST}:{PORT}  (Ctrl+C to stop)")
+    uvicorn.run(app, host=HOST, port=PORT, log_level="warning")
