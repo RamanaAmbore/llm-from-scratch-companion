@@ -421,3 +421,13 @@ body.collapse-left #collapse-left, body.collapse-ask #collapse-ask { display: in
 .menubar .booklink { align-self: center; margin-left: 10px; padding: 2px 4px; max-width: 34ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: none; border: 0; box-shadow: none; color: var(--accent); font-size: 14px; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(11,116,128,.45); }
 .menubar .booklink:hover:not(:disabled) { background: none; color: var(--accent-dark); text-decoration-color: currentColor; }
 .menubar .booklink[hidden] { display: none; }
+
+/* book controls live in the menu bar, only while the book (Read) is active; the Code page does not show them */
+.menubar .toolbar { display: none; flex: 0 1 auto; min-width: 0; flex-wrap: nowrap; overflow: hidden; align-items: center; gap: 6px; padding: 0 0 0 12px; margin-left: 8px; border: 0; background: none; border-left: 1px solid var(--line); }
+body.page-read:not(.no-book):not(.collapse-left) .menubar .toolbar { display: flex; }
+.menubar .toolbar button, .menubar .toolbar input, .menubar .toolbar label { font-size: 13.5px; white-space: nowrap; }
+.menubar .toolbar button:not(.booklink) { padding: 3px 9px; }
+.menubar .toolbar input { padding: 3px 7px; }
+.menubar .toolbar input[type=number] { width: 68px; } .menubar .toolbar input[type=search] { width: 150px; min-width: 80px; }
+.menubar .toolbar .booklink { margin: 0 6px 0 0; max-width: 26ch; flex: 0 1 auto; }
+@media (max-width: 1150px) { #search-status { display: none; } .menubar .toolbar input[type=search] { width: 110px; } }
